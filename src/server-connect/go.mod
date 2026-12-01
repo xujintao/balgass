@@ -1,6 +1,6 @@
 module github.com/xujintao/balgass/src/server-connect
 
-go 1.20
+go 1.21
 
 replace github.com/xujintao/balgass/src/c1c2 => ../c1c2
 

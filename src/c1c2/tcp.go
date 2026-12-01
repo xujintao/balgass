@@ -118,6 +118,7 @@ type conn struct {
 
 	bufr         *bufio.Reader
 	bufw         *bufio.Writer
+	crypto       *connCrypto
 	responseChan chan *Response
 }
 
@@ -166,7 +167,7 @@ func (c *conn) readRequest(ctx context.Context) (req *Request, err error) {
 	}
 
 	// parse
-	req, err = parseFrame(frame, c.server.NeedXor)
+	req, err = parseFrame(frame, c.server.NeedXor, c.crypto)
 
 	return
 }
@@ -196,6 +197,7 @@ func (c *conn) serve(ctx context.Context) {
 
 	c.bufr = newBufioReader(c.rwc)
 	c.bufw = newBufioWriteSize(c.rwc, 4<<10)
+	c.crypto = newConnCrypto()
 
 	// callback OnConn
 	if h := c.server.Handler; h != nil {
@@ -230,7 +232,7 @@ func (c *conn) serve(ctx context.Context) {
 
 // write
 func (c *conn) write(r *Response) error {
-	frame, err := newFrame(r)
+	frame, err := newFrame(r, c.crypto)
 	if err != nil {
 		return err
 	}

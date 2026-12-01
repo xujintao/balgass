@@ -27,7 +27,7 @@ func (c *connUDP) serve() {
 		c.addr = addr
 
 		// parse
-		req, err := parseFrame(c.bufr[:n], false)
+		req, err := parseFrame(c.bufr[:n], false, nil)
 		if err != nil {
 			log.Println(err)
 			continue
@@ -45,7 +45,7 @@ func (c *connUDP) serve() {
 
 // Write
 func (c *connUDP) write(r *Response) error {
-	frame, err := newFrame(r)
+	frame, err := newFrame(r, nil)
 	if err != nil {
 		return err
 	}

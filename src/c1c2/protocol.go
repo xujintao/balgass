@@ -5,9 +5,12 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"log/slog"
 
-	"github.com/xujintao/balgass/src/c1c2/aes"
+	"github.com/xujintao/balgass/src/c1c2/crypto"
+	"github.com/xujintao/balgass/src/c1c2/twister"
 	"github.com/xujintao/balgass/src/c1c2/xor"
 )
 
@@ -23,11 +26,8 @@ func Hex2string(src []byte) string {
 	return buf.String()
 }
 
-// Request represents an request received by a server
+// Request represents a request received by a server.
 type Request struct {
-	// Flag uint8
-	// Size int
-	// Code    uint8
 	Body    []uint8
 	Encrypt bool
 }
@@ -38,13 +38,13 @@ type Response struct {
 	body []uint8
 }
 
-// WriteHead write flag and code
+// WriteHead sets the frame flag (0xC1/0xC2/0xC3/0xC4).
 func (r *Response) WriteHead(flag uint8) *Response {
 	r.flag = flag
 	return r
 }
 
-// Write write body
+// Write sets the response body (opcode + payload).
 func (r *Response) Write(buf []byte) *Response {
 	r.body = buf
 	return r
@@ -54,10 +54,24 @@ func (r *Response) Body() []byte {
 	return r.body
 }
 
-// readFrame read frame from bufio.Reader
+type connCrypto struct {
+	recv       *crypto.State
+	send       *crypto.State
+	recvSerial byte
+	recvInit   bool
+	sendSerial byte
+}
+
+func newConnCrypto() *connCrypto {
+	return &connCrypto{
+		recv: crypto.NewState(),
+		send: crypto.NewState(),
+	}
+}
+
+// readFrame reads a single C1/C2/C3/C4 frame from bufio.Reader.
 func readFrame(br *bufio.Reader) ([]byte, error) {
 	for {
-		// peek 1 byte
 		frameHead, err := br.Peek(1)
 		if err != nil {
 			return nil, err
@@ -67,10 +81,9 @@ func readFrame(br *bufio.Reader) ([]byte, error) {
 		case 0xC1, 0xC2, 0xC3, 0xC4:
 		default:
 			br.ReadByte() // discard invalid frame guide flag
-			continue      // try next
+			continue
 		}
 
-		// peek 3 bytes
 		frameHead, err = br.Peek(3)
 		if err != nil {
 			return nil, err
@@ -83,12 +96,14 @@ func readFrame(br *bufio.Reader) ([]byte, error) {
 		case 0xC2, 0xC4:
 			size = int(binary.BigEndian.Uint16(frameHead[1:]))
 		}
+		if size < 3 {
+			br.ReadByte()
+			continue
+		}
 
-		// peek size bytes
 		if _, err := br.Peek(size); err != nil {
 			return nil, err
 		}
-		// now we get a valid frame and read
 		frame := make([]byte, size)
 		if _, err := br.Read(frame); err != nil {
 			return nil, err
@@ -97,120 +112,135 @@ func readFrame(br *bufio.Reader) ([]byte, error) {
 	}
 }
 
-// parseFrame parse frame to a Request
-func parseFrame(frame []byte, needxor bool) (*Request, error) {
+// parseFrame parses a raw frame into a Request.
+// For C3/C4 frames, st must be non-nil to decrypt and track per-connection state.
+// When needxor is true, PacketTwister Untwist and XOR32 decode are applied in order.
+func parseFrame(frame []byte, needxor bool, st *connCrypto) (*Request, error) {
+	if len(frame) < 3 {
+		return nil, fmt.Errorf("frame too short: %d", len(frame))
+	}
 	flag := frame[0]
-	// var plaintext []byte
-	plaintext := new(bytes.Buffer)
 	var enc bool
 
-	// aes: begin with code
 	switch flag {
-	case 0xC3:
-		dst, err := aes.Decrypt(frame[2:])
+	case 0xC3, 0xC4:
+		if st == nil {
+			return nil, errors.New("encrypted frame requires crypto state")
+		}
+		hdrLen := 2
+		if flag == 0xC4 {
+			hdrLen = 3
+		}
+		if len(frame) <= hdrLen {
+			return nil, fmt.Errorf("encrypted frame too short: %d", len(frame))
+		}
+		plain, err := st.recv.Decrypt(frame[hdrLen:])
 		if err != nil {
-			return nil, fmt.Errorf("aes decrypt failed, %s, frame: %v", err.Error(), Hex2string(frame))
+			return nil, fmt.Errorf("decrypt failed, %s, frame: %s", err.Error(), Hex2string(frame))
 		}
-		plaintext.WriteByte(0xC1)
-		plaintext.WriteByte(byte(len(dst) + 2))
-		plaintext.Write(dst)
-		flag = 0xC1
+		if len(plain) < 2 {
+			return nil, fmt.Errorf("decrypted payload too short: %d", len(plain))
+		}
+		serial := plain[0]
+		if st.recvInit && serial != st.recvSerial {
+			slog.Warn("c1c2 recv serial mismatch", "expected", st.recvSerial, "got", serial)
+		}
+		st.recvSerial = serial + 1
+		st.recvInit = true
+
+		body := plain[1:] // opcode + payload
+		if flag == 0xC3 {
+			rebuilt := make([]byte, 2+len(body))
+			rebuilt[0] = 0xC1
+			rebuilt[1] = byte(len(rebuilt))
+			copy(rebuilt[2:], body)
+			frame = rebuilt
+			flag = 0xC1
+		} else {
+			rebuilt := make([]byte, 3+len(body))
+			rebuilt[0] = 0xC2
+			binary.BigEndian.PutUint16(rebuilt[1:3], uint16(len(rebuilt)))
+			copy(rebuilt[3:], body)
+			frame = rebuilt
+			flag = 0xC2
+		}
 		enc = true
-		frame = plaintext.Bytes()
-	case 0xC4:
-		dst, err := aes.Decrypt(frame[3:])
-		if err != nil {
-			return nil, fmt.Errorf("aes decrypt failed, %s, frame: %s", err.Error(), Hex2string(frame))
-		}
-		plaintext.WriteByte(0xC2)
-		binary.Write(plaintext, binary.BigEndian, uint16(len(dst)+3))
-		plaintext.Write(dst)
-		flag = 0xC2
-		enc = true
-		frame = plaintext.Bytes()
-	}
-
-	// xor: begin with subcode or body
-	if needxor {
-		switch flag {
-		case 0xC1:
-			xor.Dec(frame, 3, len(frame)-1)
-		case 0xC2:
-			xor.Dec(frame, 4, len(frame)-1)
-		}
-	}
-
-	// Message
-	offset := 1
-	// size := 0
-	switch flag {
-	case 0xC1:
-		// size = int(frame[offset])
-		offset++
-	case 0xC2:
-		// size = int(binary.BigEndian.Uint16(frame[offset:]))
-		offset += 2
-	}
-	// code := frame[offset]
-	// offset++
-	body := frame[offset:]
-	req := &Request{
-		// Flag: flag,
-		// Size:    size,
-		// Code:    code,
-		Body:    body,
-		Encrypt: enc,
-	}
-
-	return req, nil
-}
-
-// newFrame unmarshal Response to a frame
-func newFrame(res *Response) ([]byte, error) {
-	var head [3]byte
-	var buf *bytes.Buffer
-	size := 0
-
-	// flag
-	flag := res.flag
-	head[0] = flag
-	size++
-
-	// size placehold
-	switch flag {
-	case 0xC1, 0xC3:
-		buf = bytes.NewBuffer(head[:2])
-		size++
-	case 0xC2, 0xC4:
-		buf = bytes.NewBuffer(head[:3])
-		size += 2
+	case 0xC1, 0xC2:
 	default:
 		return nil, fmt.Errorf("invalid flag: %02x", flag)
 	}
 
-	// body with aes
+	hdrSize := 3
+	if flag == 0xC2 {
+		hdrSize = 4
+	}
+	if len(frame) < hdrSize {
+		return nil, fmt.Errorf("frame shorter than header: %d", len(frame))
+	}
+
+	if needxor {
+		opcode := frame[hdrSize-1]
+		twister.Untwist(opcode, frame[hdrSize:])
+		if len(frame) > hdrSize {
+			xor.Dec(frame, hdrSize, len(frame)-1)
+		}
+	}
+
+	return &Request{
+		Body:    frame[hdrSize-1:],
+		Encrypt: enc,
+	}, nil
+}
+
+// newFrame marshals a Response into a wire frame.
+// For C3/C4 frames, st must be non-nil to prepend the S2C serial and encrypt.
+func newFrame(res *Response, st *connCrypto) ([]byte, error) {
+	flag := res.flag
 	var body []byte
-	var err error
+
 	switch flag {
 	case 0xC1, 0xC2:
 		body = res.body
 	case 0xC3, 0xC4:
-		body, err = aes.Encrypt(res.body)
+		if st == nil {
+			return nil, errors.New("encrypted response requires crypto state")
+		}
+		plain := make([]byte, 1+len(res.body))
+		plain[0] = st.sendSerial
+		copy(plain[1:], res.body)
+		st.sendSerial++
+
+		enc, err := st.send.Encrypt(plain)
 		if err != nil {
 			return nil, err
 		}
-	}
-	buf.Write(body)
-	size += len(body)
-
-	// size
-	frame := buf.Bytes()
-	switch flag {
-	case 0xC1, 0xC3:
-		frame[1] = byte(size)
-	case 0xC2, 0xC4:
-		binary.BigEndian.PutUint16(frame[1:3], uint16(size))
+		body = enc
+		if flag == 0xC3 && len(body)+2 > 0xFF {
+			flag = 0xC4
+		}
+	default:
+		return nil, fmt.Errorf("invalid flag: %02x", flag)
 	}
 
+	if flag == 0xC1 || flag == 0xC3 {
+		total := 2 + len(body)
+		if total > 0xFF {
+			return nil, fmt.Errorf("frame size %d exceeds 0xFF for flag 0x%02x", total, flag)
+		}
+		frame := make([]byte, total)
+		frame[0] = flag
+		frame[1] = byte(total)
+		copy(frame[2:], body)
+		return frame, nil
+	}
+
+	total := 3 + len(body)
+	if total > 0xFFFF {
+		return nil, fmt.Errorf("frame size %d exceeds 0xFFFF for flag 0x%02x", total, flag)
+	}
+	frame := make([]byte, total)
+	frame[0] = flag
+	binary.BigEndian.PutUint16(frame[1:3], uint16(total))
+	copy(frame[3:], body)
 	return frame, nil
 }
