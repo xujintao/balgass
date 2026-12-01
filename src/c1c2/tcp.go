@@ -432,7 +432,7 @@ func (srv *Server) Serve(l net.Listener) error {
 // calls Serve to handle requests on incoming connections.
 func (srv *Server) ListenAndServe() error {
 	addr := srv.Addr
-	ln, err := net.Listen("tcp", addr)
+	ln, err := net.Listen("tcp4", addr)
 	if err != nil {
 		return err
 	}
