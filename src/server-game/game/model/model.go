@@ -1660,7 +1660,7 @@ func (msg *MsgConnectReply) Marshal() ([]byte, error) {
 	binary.Write(&buf, binary.BigEndian, uint16(msg.ID))
 
 	// version
-	var version [8]byte
+	var version [5]byte
 	copy(version[:], msg.Version)
 	buf.Write(version[:])
 
@@ -1696,20 +1696,12 @@ func (msg *MsgLogin) Unmarshal(buf []byte) error {
 	msg.Account = utils.TrimStr(utils.Xor(account[:]))
 
 	// password
-	var password [20]byte
+	var password [10]byte
 	_, err = br.Read(password[:])
 	if err != nil {
 		return err
 	}
 	msg.Password = utils.TrimStr(utils.Xor(password[:]))
-
-	// hwid
-	var hwid [100]byte
-	_, err = br.Read(hwid[:])
-	if err != nil {
-		return err
-	}
-	msg.HWID = utils.TrimStr(hwid[:])
 
 	// time
 	var tickCount uint32
@@ -1720,7 +1712,7 @@ func (msg *MsgLogin) Unmarshal(buf []byte) error {
 	msg.TickCount = int(tickCount)
 
 	// version
-	var version [8]byte
+	var version [5]byte
 	_, err = br.Read(version[:])
 	if err != nil {
 		return err
@@ -2781,25 +2773,20 @@ func (msg *MsgResetGameReply) Marshal() ([]byte, error) {
 }
 
 type MsgKeepLive struct {
-	Time        int
+	TickCount   int
 	AttackSpeed int
-	Agility     int
 	MagicSpeed  int
-	Version     string
 }
 
 func (msg *MsgKeepLive) Unmarshal(buf []byte) error {
 	br := bytes.NewReader(buf)
 
 	// time
-	var timeH, timeL uint16
-	if err := binary.Read(br, binary.LittleEndian, &timeH); err != nil {
+	var tickCount uint32
+	if err := binary.Read(br, binary.LittleEndian, &tickCount); err != nil {
 		return err
 	}
-	if err := binary.Read(br, binary.LittleEndian, &timeL); err != nil {
-		return err
-	}
-	msg.Time = int(timeH)<<16 | int(timeL)
+	msg.TickCount = int(tickCount)
 
 	// attack speed
 	var attackSpeed uint16
@@ -2808,27 +2795,12 @@ func (msg *MsgKeepLive) Unmarshal(buf []byte) error {
 	}
 	msg.AttackSpeed = int(attackSpeed)
 
-	// agility
-	var agility uint16
-	if err := binary.Read(br, binary.LittleEndian, &agility); err != nil {
-		return err
-	}
-	msg.Agility = int(agility)
-
 	// magic speed
 	var magicSpeed uint16
 	if err := binary.Read(br, binary.LittleEndian, &magicSpeed); err != nil {
 		return err
 	}
 	msg.MagicSpeed = int(magicSpeed)
-
-	// version
-	var version [10]byte
-	if _, err := br.Read(version[:]); err != nil {
-		return err
-	}
-	msg.Version = utils.TrimStr(version[:])
-
 	return nil
 }
 

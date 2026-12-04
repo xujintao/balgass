@@ -224,13 +224,11 @@ type apiOut struct {
 var apiIns = [...]*apiIn{
 	{0, false, game.PlayPhase, 0x00, "Chat", (*model.MsgChat)(nil)},
 	{0, false, game.PlayPhase, 0x02, "Whisper", (*model.MsgWhisper)(nil)},
-	{0, false, game.ConnPhase, 0x0E, "KeepLive", (*model.MsgKeepLive)(nil)},
-	{0, false, game.PlayPhase, 0x11, "Attack", (*model.MsgAttack)(nil)},           // s9
-	{0, false, game.PlayPhase, 0x15, "SetPosition", (*model.MsgSetPosition)(nil)}, // s9
+	{0, false, game.ConnPhase, 0x0E00, "KeepLive", (*model.MsgKeepLive)(nil)},
 	{0, false, game.PlayPhase, 0x18, "Action", (*model.MsgAction)(nil)},
 	{0, false, game.PlayPhase, 0x19, "UseSkill", (*model.MsgUseSkill)(nil)},
 	{0, false, game.PlayPhase, 0x1C, "Teleport", (*model.MsgTeleport)(nil)},
-	{0, false, game.PlayPhase, 0x1D, "UseSkillAttackMultiTarget", (*model.MsgUseSkillAttackMultiTarget)(nil)}, // 1.04R
+	{0, false, game.PlayPhase, 0x1D, "UseSkillAttackMultiTarget", (*model.MsgUseSkillAttackMultiTarget)(nil)},
 	{0, false, game.PlayPhase, 0x1E, "UseSkillDuration", (*model.MsgUseSkillDuration)(nil)},
 	{0, false, game.PlayPhase, 0x22, "PickItem", (*model.MsgPickItem)(nil)},
 	{0, false, game.PlayPhase, 0x23, "DropItem", (*model.MsgDropItem)(nil)},
@@ -249,11 +247,9 @@ var apiIns = [...]*apiIn{
 	{0, false, game.PlayPhase, 0xAE, "DefineMuBot", (*model.MsgDefineMuBot)(nil)},
 	{0, false, game.PlayPhase, 0xBF20, "UsePet", (*model.MsgUsePet)(nil)},
 	{0, false, game.PlayPhase, 0xBF51, "EnableMuBot", (*model.MsgEnableMuBot)(nil)},
-	{0, false, game.PlayPhase, 0xD4, "Move", (*model.MsgMove)(nil)},                                           // s9
-	{0, false, game.PlayPhase, 0xD7, "Move", (*model.MsgMove)(nil)},                                           // 1.04R
-	{0, false, game.PlayPhase, 0xD9, "Attack", (*model.MsgAttack)(nil)},                                       // 1.04R
-	{0, false, game.PlayPhase, 0xDA, "SetPosition", (*model.MsgSetPosition)(nil)},                             // 1.04R
-	{0, false, game.PlayPhase, 0xDF, "UseSkillAttackMultiTarget", (*model.MsgUseSkillAttackMultiTarget)(nil)}, // s9
+	{0, false, game.PlayPhase, 0xD7, "Move", (*model.MsgMove)(nil)},
+	{0, false, game.PlayPhase, 0xD9, "Attack", (*model.MsgAttack)(nil)},
+	{0, false, game.PlayPhase, 0xDA, "SetPosition", (*model.MsgSetPosition)(nil)},
 	{0, false, game.PlayPhase, 0xE701, "StartPartyNumberPosition", (*model.MsgEmpty)(nil)},
 	{0, false, game.PlayPhase, 0xE702, "StopPartyNumberPosition", (*model.MsgEmpty)(nil)},
 	{0, false, game.SignPhase, 0xF101, "Login", (*model.MsgLogin)(nil)},
@@ -280,11 +276,9 @@ var apiOuts = [...]*apiOut{
 	{0, false, 0xC1, 0x0B, "EventStateReply", (*model.MsgEventStateReply)(nil)},
 	{0, false, 0xC1, 0x0C, "WhisperReplyFailed", (*model.MsgWhisperReplyFailed)(nil)},
 	{0, false, 0xC1, 0x0F, "WeatherReply", (*model.MsgWeatherReply)(nil)},
-	{0, false, 0xC1, 0x11, "AttackDamageReply", (*model.MsgAttackDamageReply)(nil)},
 	{0, false, 0xC2, 0x12, "CreateViewportPlayerReply", (*model.MsgCreateViewportPlayerReply)(nil)},
 	{0, false, 0xC2, 0x13, "CreateViewportMonsterReply", (*model.MsgCreateViewportMonsterReply)(nil)},
 	{0, false, 0xC1, 0x14, "DestroyViewportObjectReply", (*model.MsgDestroyViewportObjectReply)(nil)},
-	{0, false, 0xC1, 0x15, "SetPositionReply", (*model.MsgSetPositionReply)(nil)},
 	{0, false, 0xC1, 0x17, "AttackDieReply", (*model.MsgAttackDieReply)(nil)},
 	{0, false, 0xC1, 0x18, "ActionReply", (*model.MsgActionReply)(nil)},
 	{0, false, 0xC3, 0x19, "UseSkillReply", (*model.MsgUseSkillReply)(nil)},
@@ -319,7 +313,9 @@ var apiOuts = [...]*apiOut{
 	{0, false, 0xC1, 0xBA, "NovaCountReply", (*model.MsgNovaCountReply)(nil)},
 	{0, false, 0xC1, 0xBF20, "UsePetReply", (*model.MsgUsePetReply)(nil)},
 	{0, false, 0xC1, 0xBF51, "EnableMuBotReply", (*model.MsgEnableMuBotReply)(nil)},
-	{0, false, 0xC1, 0xD4, "MoveReply", (*model.MsgMoveReply)(nil)},
+	{0, false, 0xC1, 0xD7, "MoveReply", (*model.MsgMoveReply)(nil)},
+	{0, false, 0xC1, 0xD9, "AttackDamageReply", (*model.MsgAttackDamageReply)(nil)},
+	{0, false, 0xC1, 0xDA, "SetPositionReply", (*model.MsgSetPositionReply)(nil)},
 	{0, false, 0xC1, 0xDE00, "EnableCharacterClassReply", (*model.MsgEnableCharacterClassReply)(nil)},
 	{0, false, 0xC1, 0xE703, "MiniMapReply", (*model.MsgMiniMapReply)(nil)},
 	{0, false, 0xC1, 0xEC10, "AttackHPReply", (*model.MsgAttackHPReply)(nil)},
