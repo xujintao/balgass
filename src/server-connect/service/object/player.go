@@ -22,7 +22,7 @@ func init() {
 	}
 	n, err := fmt.Sscanf(AutoUpdate.VerStr, "%d.%d.%d",
 		&AutoUpdate.Ver.Major, &AutoUpdate.Ver.Minor, &AutoUpdate.Ver.Patch)
-	if err != nil || n != 3 || fmt.Sprintf("%d.%d.%d", AutoUpdate.Ver.Major, AutoUpdate.Ver.Minor, AutoUpdate.Ver.Patch) != AutoUpdate.VerStr ||
+	if err != nil || n != 3 ||
 		AutoUpdate.Ver.Major < 0 || AutoUpdate.Ver.Major > 255 ||
 		AutoUpdate.Ver.Minor < 0 || AutoUpdate.Ver.Minor > 255 ||
 		AutoUpdate.Ver.Patch < 0 || AutoUpdate.Ver.Patch > 255 {
