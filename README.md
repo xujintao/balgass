@@ -1,6 +1,6 @@
 # Balgass
 
-Balgass is an open mu game.
+Balgass is an open game.
 
 ![en image](en.jpg)
 
