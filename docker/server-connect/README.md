@@ -20,7 +20,7 @@ docker build \
 cp docker/server-connect/.env.example docker/server-connect/.env
 ```
 
-All service settings live in `.env`. Set the update host for your deployment. Game server addresses and visibility come from each `server-game` registration. Keep `.env` private and edit `.env.example` when changing shared defaults.
+All service settings live in `.env`. Set the update host for your deployment. Game server addresses and visibility come from each `server-game` registration. `HTTP_PORT` serves `POST /api/command` (`GetServerList` and `GetServer`) for web and client queries; Caddy exposes it publicly at `/api/connect/command`, so keep the existing firewall restrictions on direct port `8081` access in place. Keep `.env` private and edit `.env.example` when changing shared defaults.
 
 For local Go runs, source `.env` before starting the service. The service no longer needs a config directory mount.
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 
+	"github.com/xujintao/balgass/src/server-connect/service/cmd"
 	"github.com/xujintao/balgass/src/server-connect/service/object"
 	"github.com/xujintao/balgass/src/server-connect/service/server"
 )
@@ -19,6 +20,7 @@ type service struct {
 	playerCloseConnRequestChan chan *closeConnRequest
 	playerActionChan           chan *actionRequest
 	serverActionChan           chan *actionRequest
+	commandRequestChan         chan *commandRequest
 	cancel                     context.CancelFunc
 }
 
@@ -27,6 +29,7 @@ func (s *service) init() {
 	s.playerCloseConnRequestChan = make(chan *closeConnRequest, 100)
 	s.playerActionChan = make(chan *actionRequest, 1000)
 	s.serverActionChan = make(chan *actionRequest, 100)
+	s.commandRequestChan = make(chan *commandRequest, 100)
 	server.ServerManager.RegisterActioner(s)
 }
 
@@ -63,6 +66,19 @@ func (s *service) Start() {
 				// server.ServerManager.Register(msg)
 				in := []reflect.Value{reflect.ValueOf(msg)}
 				reflect.ValueOf(&server.ServerManager).MethodByName(action).Call(in)
+			case commandReq := <-s.commandRequestChan:
+				name := commandReq.name
+				msg := commandReq.msg
+				// cmd.Command.GetServerList(msg)
+				in := []reflect.Value{reflect.ValueOf(msg)}
+				out := reflect.ValueOf(&cmd.Command).MethodByName(name).Call(in)
+				commandResp := commandResponse{
+					data: out[0].Interface(),
+				}
+				if ierr := out[1].Interface(); ierr != nil {
+					commandResp.err = ierr.(error)
+				}
+				commandReq.commandResponseChan <- &commandResp
 			case <-ctx.Done():
 				return
 			}
@@ -130,4 +146,26 @@ func (s *service) ServerAction(action string, msg any) {
 		msg:    msg,
 	}
 	s.serverActionChan <- &actionReq
+}
+
+type commandRequest struct {
+	name                string
+	msg                 any
+	commandResponseChan chan *commandResponse
+}
+
+type commandResponse struct {
+	data any
+	err  error
+}
+
+func (s *service) Command(name string, msg any) (any, error) {
+	commandReq := commandRequest{
+		name:                name,
+		msg:                 msg,
+		commandResponseChan: make(chan *commandResponse, 1),
+	}
+	s.commandRequestChan <- &commandReq
+	commandResp := <-commandReq.commandResponseChan
+	return commandResp.data, commandResp.err
 }

@@ -37,7 +37,7 @@ Caddyfile, and starts the container. The persistent `data/`, `config/`, and
 account and certificates.
 
 The Caddy container uses `host.docker.internal` mapped to Docker's host
-gateway to reach the existing published ports 8080 and 8084. These
+gateway to reach the existing published ports 8080, 8081, and 8084. These
 ports remain protected by `iptables-docker.sh`. The game config directory is
 mounted read-only; only `IGC_MapList.xml` is currently in the `@gameConfigFiles`
 path allowlist in `Caddyfile`. When a feature needs another IGCData file, add
@@ -61,6 +61,8 @@ No Docker network change is needed.
    files under `/config/` must return 404.
 3. Check that `/api/command` returns 401 without credentials or with incorrect
    credentials and succeeds with the configured Basic Auth credentials. Check
+   `POST https://game.r2f2.com/api/connect/command` with `{"action":"GetServerList","in":{}}`
+   succeeds without credentials and returns the visible online servers. Check
    a browser WebSocket at `wss://game.r2f2.com/api/game`. The game service no
    longer authenticates direct `/api/command` requests; containers on the same
    Docker bridge can bypass Caddy and execute commands.

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -18,7 +19,7 @@ func main() {
 	// handle signal and error
 	exit := make(chan os.Signal, 1)
 	signal.Notify(exit, syscall.SIGINT, syscall.SIGTERM)
-	errChan := make(chan error, 2)
+	errChan := make(chan error, 3)
 
 	// start service
 	slog.Info("start service")
@@ -45,6 +46,16 @@ func main() {
 		errChan <- udpServer.Run()
 	}()
 
+	// start http server
+	slog.Info("start http server")
+	httpServer := http.Server{
+		Addr:    fmt.Sprintf(":%d", conf.ServerEnv.HTTPPort),
+		Handler: &handle.HTTPHandle,
+	}
+	go func() {
+		errChan <- httpServer.ListenAndServe()
+	}()
+
 	// wait signal and error
 	select {
 	case s := <-exit:
@@ -61,6 +72,12 @@ func main() {
 	// close udp server
 	slog.Info("close udp(c1c2) server")
 	udpServer.Close()
+
+	// close http server
+	slog.Info("close http server")
+	if err := httpServer.Close(); err != nil {
+		slog.Error("httpServer.Close()", "err", err)
+	}
 
 	// close service
 	slog.Info("close service")

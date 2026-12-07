@@ -76,7 +76,7 @@ func (m *serverManager) Unregister(msg *model.MsgUnregister) {
 }
 
 func (m *serverManager) GetServerList() []*model.ServerState {
-	var list []*model.ServerState
+	list := make([]*model.ServerState, 0, len(m.servers))
 	for _, s := range m.servers {
 		if s.Config.Visible {
 			list = append(list, &s.State)

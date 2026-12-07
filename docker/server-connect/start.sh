@@ -21,4 +21,5 @@ docker run -d \
 --env-file "$ENV_FILE" \
 -p "$TCP_PORT:$TCP_PORT" \
 -p "$UDP_PORT:$UDP_PORT/udp" \
+-p "$HTTP_PORT:$HTTP_PORT" \
 "xujintao/server-connect:$TAG"

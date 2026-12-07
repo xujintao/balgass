@@ -1,21 +1,39 @@
 #!/bin/bash
+set -euo pipefail
 
-while ! iptables -L DOCKER-USER -n &>/dev/null; do
+while ! sudo iptables -L DOCKER-USER -n &>/dev/null; do
     sleep 1
 done
 
-# pgsql
-sudo iptables -I DOCKER-USER 1 -s 172.17.0.0/16 -p tcp --dport 5432 -j ACCEPT
-sudo iptables -I DOCKER-USER 2 -p tcp --dport 5432 -j DROP
+RULES=(
+    # pgsql
+    "-s 172.17.0.0/16 -p tcp --dport 5432 -j ACCEPT"
+    "-p tcp --dport 5432 -j DROP"
+    # pgadmin
+    "-s 172.17.0.0/16 -p tcp --dport 8084 -j ACCEPT"
+    "-p tcp --dport 8084 -j DROP"
+    # server-game
+    "-s 172.17.0.0/16 -p tcp --dport 8080 -j ACCEPT"
+    "-p tcp --dport 8080 -j DROP"
+    # server-connect
+    "-s 172.17.0.0/16 -p udp --dport 55667 -j ACCEPT"
+    "-p udp --dport 55667 -j DROP"
+    "-s 172.17.0.0/16 -p tcp --dport 8081 -j ACCEPT"
+    "-p tcp --dport 8081 -j DROP"
+)
 
-# pgadmin
-sudo iptables -I DOCKER-USER 3 -s 172.17.0.0/16 -p tcp --dport 8084 -j ACCEPT
-sudo iptables -I DOCKER-USER 4 -p tcp --dport 8084 -j DROP
+sudo iptables -F DOCKER-USER
 
-# server-game
-sudo iptables -I DOCKER-USER 5 -s 172.17.0.0/16 -p tcp --dport 8080 -j ACCEPT
-sudo iptables -I DOCKER-USER 6 -p tcp --dport 8080 -j DROP
+for rule in "${RULES[@]}"; do
+    # shellcheck disable=SC2086
+    sudo iptables -A DOCKER-USER $rule
+done
+sudo iptables -A DOCKER-USER -j RETURN
 
-# server-connect
-sudo iptables -I DOCKER-USER 7 -s 172.17.0.0/16 -p udp --dport 55667 -j ACCEPT
-sudo iptables -I DOCKER-USER 8 -p udp --dport 55667 -j DROP
+for rule in "${RULES[@]}"; do
+    # shellcheck disable=SC2086
+    sudo iptables -C DOCKER-USER $rule
+done
+sudo iptables -C DOCKER-USER -j RETURN
+
+sudo iptables -L DOCKER-USER -n --line-numbers

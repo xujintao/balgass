@@ -127,9 +127,10 @@ func (msg *MsgCheckVersionFailed) Marshal() ([]byte, error) {
 }
 
 type ServerState struct {
-	Code    int
-	Percent int
-	Type_   int
+	Code    int    `json:"code"`
+	Name    string `json:"name"`
+	Percent int    `json:"percent"`
+	Type_   int    `json:"type"`
 }
 
 type ServerStateSlice []*ServerState
@@ -147,11 +148,11 @@ func (s ServerStateSlice) Swap(i, j int) {
 }
 
 type ServerConfig struct {
-	Code    int
-	Host    string
-	Port    int
-	Visible bool
-	Name    string
+	Code    int    `json:"code"`
+	Host    string `json:"host"`
+	Port    int    `json:"port"`
+	Visible bool   `json:"-"`
+	Name    string `json:"name"`
 }
 
 type MsgRegister struct {
@@ -176,8 +177,9 @@ func (msg *MsgRegister) Unmarshal(buf []byte) error {
 	if port == 0 || buf[23] > 1 || !utf8.Valid(buf[25:]) || strings.TrimSpace(string(buf[25:])) == "" {
 		return fmt.Errorf("invalid server port, visibility or name")
 	}
-	msg.ServerState = ServerState{Code: code, Percent: int(buf[3]), Type_: int(buf[4])}
-	msg.Config = ServerConfig{Code: code, Host: host, Port: port, Visible: buf[23] == 1, Name: string(buf[25:])}
+	name := string(buf[25:])
+	msg.ServerState = ServerState{Code: code, Name: name, Percent: int(buf[3]), Type_: int(buf[4])}
+	msg.Config = ServerConfig{Code: code, Host: host, Port: port, Visible: buf[23] == 1, Name: name}
 	if msg.Percent > 100 {
 		return fmt.Errorf("invalid server load")
 	}
@@ -196,7 +198,7 @@ func (msg *MsgGetServerList) Unmarshal(buf []byte) error {
 }
 
 type MsgGetServerListReply struct {
-	ServerList []*ServerState
+	ServerList []*ServerState `json:"server_list"`
 }
 
 func (msg *MsgGetServerListReply) Marshal() ([]byte, error) {
@@ -222,7 +224,7 @@ func (msg *MsgGetServerListReply) Marshal() ([]byte, error) {
 }
 
 type MsgGetServer struct {
-	Code int
+	Code int `json:"code"`
 }
 
 func (msg *MsgGetServer) Unmarshal(buf []byte) error {
@@ -237,7 +239,7 @@ func (msg *MsgGetServer) Unmarshal(buf []byte) error {
 }
 
 type MsgGetServerReply struct {
-	Server ServerConfig
+	Server ServerConfig `json:"server"`
 }
 
 func (msg *MsgGetServerReply) Marshal() ([]byte, error) {

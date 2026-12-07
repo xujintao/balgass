@@ -18,6 +18,7 @@ type configServerEnv struct {
 	LogFile           []string `envconfig:"LOG_FILE" default:"-"`
 	TCPPort           int      `envconfig:"TCP_PORT" required:"true"`
 	UDPPort           int      `envconfig:"UDP_PORT" required:"true"`
+	HTTPPort          int      `envconfig:"HTTP_PORT" required:"true"`
 	UpdateVersion     string   `envconfig:"UPDATE_VERSION" required:"true"`
 	UpdateHostURL     string   `envconfig:"UPDATE_HOST_URL" required:"true"`
 	UpdateFTPPort     int      `envconfig:"UPDATE_FTP_PORT" required:"true"`
@@ -30,7 +31,12 @@ func init() {
 	// Load environment variables
 	ENV(&ServerEnv)
 	// Validate port numbers
-	for name, port := range map[string]int{"TCP_PORT": ServerEnv.TCPPort, "UDP_PORT": ServerEnv.UDPPort, "UPDATE_FTP_PORT": ServerEnv.UpdateFTPPort} {
+	for name, port := range map[string]int{
+		"TCP_PORT":        ServerEnv.TCPPort,
+		"UDP_PORT":        ServerEnv.UDPPort,
+		"HTTP_PORT":       ServerEnv.HTTPPort,
+		"UPDATE_FTP_PORT": ServerEnv.UpdateFTPPort,
+	} {
 		if port < 1 || port > 65535 {
 			log.Fatalf("%s: port must be between 1 and 65535", name)
 		}

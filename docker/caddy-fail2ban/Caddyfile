@@ -43,6 +43,15 @@ game.r2f2.com {
 		reverse_proxy host.docker.internal:8080
 	}
 
+	@connectCommand {
+		method POST
+		path /api/connect/command
+	}
+	handle @connectCommand {
+		rewrite * /api/command
+		reverse_proxy host.docker.internal:8081
+	}
+
 	handle /pgadmin {
 		redir * /pgadmin/ 308
 	}
