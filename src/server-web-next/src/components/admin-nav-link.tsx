@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { NavLink } from './nav-link';
 import { cookies } from 'next/headers';
 import { isAdmin } from '@/lib/admin-users';
 import { context, ACCESS_COOKIE } from '@/lib/session';
@@ -16,7 +16,7 @@ export async function AdminNavLink() {
   if (!visible) return null;
   const t = await siteDictionary();
   return <>
-    <Link href="/admin/users">{t.adminUsers}</Link>
-    <Link href="/deploy">{t.deploy}</Link>
+    <NavLink href="/admin/users">{t.adminUsers}</NavLink>
+    <NavLink href="/deploy">{t.deploy}</NavLink>
   </>;
 }

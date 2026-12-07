@@ -5,6 +5,7 @@ import { AccountNav } from '@/components/account-nav';
 import { AdminNavLink } from '@/components/admin-nav-link';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { LocaleProvider } from '@/components/locale-provider';
+import { NavLink } from '@/components/nav-link';
 import { siteDictionary, siteLocale } from '@/lib/i18n-server';
 import { itemDictionaries } from '@/lib/item-i18n';
 import './globals.css';
@@ -29,11 +30,11 @@ export default async function RootLayout({
           <header>
             <div className="header-primary">
               <Link className="brand" href="/">
-                <Image src="/icon.svg" alt="r2f2" width={36} height={36} />
+                <Image src="/icon.svg" alt="r2f2" width={34} height={34} priority />
               </Link>
               <nav className="site-nav" aria-label={t.primaryNavigation}>
-                <Link href="/game">{t.gameMap}</Link>
-                <Link href="/items">{itemDictionaries[locale].items}</Link>
+                <NavLink href="/game">{t.gameMap}</NavLink>
+                <NavLink href="/items">{itemDictionaries[locale].items}</NavLink>
                 <AdminNavLink />
               </nav>
             </div>

@@ -56,7 +56,7 @@ export function AdminUsers({ initial, selfId }: { initial: List; selfId: string 
       <thead><tr><th>{t.email}</th><th>{t.nickname}</th><th>{t.role}</th><th>{t.action}</th></tr></thead>
       <tbody>{users.map((user) => <tr key={user.id}>
         <td>{user.email}</td><td>{user.nickname}</td>
-        <td>{user.role === 'admin' ? t.admin : t.player}</td>
+        <td><span className={`${styles.role} ${user.role === 'admin' ? styles.admin : ''}`}>{user.role === 'admin' ? t.admin : t.player}</span></td>
         <td><div className={styles.actionCell}>
           <button type="button" disabled={busy !== null}
             onClick={() => setRole(user, user.role === 'admin' ? 'player' : 'admin')}>

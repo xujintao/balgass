@@ -52,7 +52,7 @@ test('实时地图订阅、切换和绘制', async ({ page, context }) => {
     const data = context.getImageData(0, 0, 512, 512).data;
     let count = 0;
     for (let i = 0; i < data.length; i += 4) {
-      if (data[i] !== 248 || data[i + 1] !== 250 || data[i + 2] !== 247) count++;
+      if (data[i] !== 20 || data[i + 1] !== 16 || data[i + 2] !== 13) count++;
     }
     return count;
   });

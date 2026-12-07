@@ -23,7 +23,7 @@ export default async function ItemsPage({ searchParams }: {
   let result: Awaited<ReturnType<typeof listItems>> | null = null;
   try { result = await listItems(kind, locale); } catch { /* show a stable error state */ }
   return <section className={styles.page}>
-    <div className={styles.heading}><h1>{t.items}</h1><Link href="/orders">{t.orders}</Link></div>
+    <div className={styles.heading}><h1>{t.items}</h1><Link className={styles.headingLink} href="/orders">{t.orders}</Link></div>
     <nav className={styles.categories} aria-label={t.items}>
       {itemKindGroups.map((group) => <div className={styles.categoryGroup} key={group[0]}>
         {group.map((entry) => <Link key={entry} href={`/items?kind=${entry}`} aria-current={kind === entry ? 'page' : undefined}>

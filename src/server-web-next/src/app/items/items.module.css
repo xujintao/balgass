@@ -1,29 +1,62 @@
 .page { width: 100%; max-width: 1050px; }
-.heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.heading h1 { margin-top: 0; }
-.categories { display: grid; gap: 12px; margin: 8px 0 28px; }
-.categoryGroup { display: flex; flex-wrap: wrap; gap: 8px; }
-.categories a { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: white; font-size: 13px; text-decoration: none; }
-.categories a[aria-current='page'] { background: var(--accent); color: white; border-color: var(--accent); }
-.list { display: grid; gap: 12px; }
-.item, .set { background: white; border: 1px solid var(--line); border-radius: 10px; }
-.item summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; }
-.item summary strong { font-size: 15px; }
-.item summary span { color: var(--muted); font-size: 13px; white-space: nowrap; }
-.itemBody { border-top: 1px solid var(--line); padding: 20px; }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 13px; }
-.facts dt { color: var(--muted); }.facts dd { margin: 0; }
-.tableScroll { overflow-x: auto; }
-.tableScroll table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
-.tableScroll th, .tableScroll td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
-.tableScroll thead { background: var(--paper); }
-.orderForm { max-width: 600px; margin-top: 28px; }
+.heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.heading h1 { margin: 0; }
+.headingLink { flex: none; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); font-size: 13px; font-weight: 500; text-decoration: none; transition: border-color 0.15s, background 0.15s; }
+.headingLink:hover { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); }
+/* 分类导航 */
+.categories { display: grid; gap: 10px; margin: 20px 0 28px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.categoryGroup { display: flex; flex-wrap: wrap; gap: 6px; }
+.categoryGroup + .categoryGroup { padding-top: 10px; border-top: 1px solid var(--line); }
+.categories a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 13px; text-decoration: none; transition: color 0.15s, border-color 0.15s; }
+.categories a:hover { color: var(--ink); border-color: var(--line-strong); }
+.categories a[aria-current='page'] { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 4px 16px rgb(243 85 1 / 30%); }
+/* 物品卡片 */
+.list { display: grid; gap: 10px; }
+.item, .set { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); transition: border-color 0.15s; }
+.item:hover { border-color: var(--line-strong); }
+.item[open] { border-color: rgb(243 85 1 / 45%); }
+.item summary { cursor: pointer; display: flex; align-items: center; gap: 16px; padding: 16px 20px; list-style: none; }
+.item summary::-webkit-details-marker { display: none; }
+.item summary::after { content: ''; flex: none; width: 8px; height: 8px; margin-left: 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform 0.2s; }
+.item[open] summary::after { transform: rotate(-135deg) translateY(-3px); border-color: var(--accent); }
+.item summary strong { font-size: 15px; margin-right: auto; }
+.item summary span { padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12px; white-space: nowrap; }
+.itemBody { border-top: 1px solid var(--line); padding: 20px; background: rgb(0 0 0 / 18%); border-radius: 0 0 var(--radius) var(--radius); }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 16px; font-size: 13px; }
+.facts:empty { display: none; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+/* 属性表 */
+.tableScroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.tableScroll table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tableScroll th, .tableScroll td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.tableScroll thead th { background: var(--surface-2); color: var(--muted); font-weight: 600; }
+.tableScroll tbody th { color: var(--gold); font-weight: 600; }
+.tableScroll tbody tr:last-child > * { border-bottom: 0; }
+.tableScroll tbody tr:hover { background: var(--accent-soft); }
+/* 下单表单 */
+.orderForm { max-width: 600px; margin-top: 24px; }
+.orderForm > p:first-child { margin: 0 0 4px; font-size: 13px; }
 .formRow { display: flex; gap: 14px; }
 .formRow label { flex: 1; margin-top: 10px; }
-.formRow select { display: block; width: 100%; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: white; }
-.orderForm fieldset { border: 1px solid var(--line); border-radius: 8px; margin-top: 16px; }
-.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
-.checks label { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-weight: 400; }
-.checks input { width: auto; }
-.set { padding: 18px 20px; }.set h2 { margin: 0 0 12px; font-size: 17px; }.set strong { font-size: 13px; }.set ul { margin-bottom: 0; font-size: 14px; }
-@media (max-width: 650px) { .checks { grid-template-columns: 1fr; } .heading { align-items: flex-start; } }
+.formRow select { display: block; margin-top: 8px; }
+.orderForm fieldset { margin: 16px 0 0; padding: 12px 16px 14px; border: 1px solid rgb(232 176 74 / 30%); border-radius: var(--radius-sm); }
+.orderForm legend { padding: 0 6px; color: var(--gold); font-size: 13px; font-weight: 600; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+.checks label { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-weight: 400; color: var(--muted); cursor: pointer; }
+.checks label:has(input:checked) { color: var(--gold); }
+.checks input { width: auto; accent-color: var(--gold); }
+.orderForm button { min-width: 160px; }
+/* 套装与订单 */
+.set { padding: 18px 20px; }
+.set h2 { margin: 0 0 12px; font-size: 17px; }
+.set strong { font-size: 13px; color: var(--gold); }
+.set ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--muted); }
+.set li::marker { color: var(--accent); }
+.orderHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.orderHead h2 { margin: 0; }
+.badge { flex: none; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); border: 1px solid rgb(243 85 1 / 40%); color: var(--accent-hover); font-size: 12px; font-weight: 600; }
+.orderMeta { margin: 0 0 12px; font-size: 12px; }
+.orderFacts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.orderFacts span { padding: 4px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; }
+@media (max-width: 650px) { .checks { grid-template-columns: 1fr; } .formRow { flex-direction: column; gap: 0; } }

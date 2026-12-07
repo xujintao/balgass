@@ -29,6 +29,7 @@ export function Captcha({ onToken }: { onToken: (token: string) => void }) {
     if (!container.current || !window.turnstile || id.current) return;
     id.current = window.turnstile.render(container.current, {
       sitekey,
+      theme: 'dark',
       callback: onToken,
       'expired-callback': () => onToken(''),
       'error-callback': () => onToken(''),

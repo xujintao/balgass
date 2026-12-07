@@ -23,13 +23,18 @@ export default async function OrdersPage() {
     return <section className={styles.page}><h1>{t.orders}</h1><p className="error" role="alert">{t.errors.ORDERS_UNAVAILABLE}</p></section>;
   }
   return <section className={styles.page}>
-    <div className={styles.heading}><h1>{t.orders}</h1><Link href="/items">{t.items}</Link></div>
+    <div className={styles.heading}><h1>{t.orders}</h1><Link className={styles.headingLink} href="/items">{t.items}</Link></div>
     {orders.length === 0 ? <p>{t.noOrders}</p> : <div className={styles.list}>
       {orders.map((order) => <article className={styles.set} key={order.id}>
-        <h2>{order.item.name}</h2>
-        <p>{t.order} {order.id} · {formatDateTime(locale, order.createdAt)}</p>
-        <p>{t.status}: {order.status === 'PENDING' ? t.pending : order.status}</p>
-        <p>{t.level}: +{order.item.level} · {t.additional}: +{order.item.additional}</p>
+        <div className={styles.orderHead}>
+          <h2>{order.item.name}</h2>
+          <span className={styles.badge} title={t.status}>{order.status === 'PENDING' ? t.pending : order.status}</span>
+        </div>
+        <p className={styles.orderMeta}>{t.order} {order.id} · {formatDateTime(locale, order.createdAt)}</p>
+        <div className={styles.orderFacts}>
+          <span>{t.level}: +{order.item.level}</span>
+          <span>{t.additional}: +{order.item.additional}</span>
+        </div>
         {order.item.excellent.length > 0 && <><strong>{t.excellent}</strong><ul>
           {order.item.excellent.map((option) => <li key={option}>
             {t.excellentLabels[option as keyof typeof t.excellentLabels] ?? option}

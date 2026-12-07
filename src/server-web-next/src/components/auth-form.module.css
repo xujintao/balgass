@@ -2,20 +2,21 @@
   width: min(420px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   padding: 28px;
-  border: 1px solid #d5dfd5;
-  border-radius: 20px;
-  background: #fff;
-  color: #17382e;
-  box-shadow: 0 24px 80px rgb(0 0 0 / 18%);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow), 0 0 0 1px rgb(243 85 1 / 10%);
 }
 
 .dialog::backdrop {
-  background: rgb(19 40 33 / 55%);
+  background: rgb(5 3 2 / 72%);
+  backdrop-filter: blur(4px);
 }
 
 .dialog h2 {
   margin: 0 0 20px;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
 }
 
 .dialog button {

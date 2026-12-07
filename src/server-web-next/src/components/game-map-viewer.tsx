@@ -35,18 +35,18 @@ function drawMap(canvas: HTMLCanvasElement, terrain: Point[], objects: Objects) 
   const context = canvas.getContext('2d');
   if (!context) return;
   context.setTransform(1, 0, 0, -1, 0, 512);
-  context.fillStyle = '#f8faf7';
+  context.fillStyle = '#14100d';
   context.fillRect(0, 0, 512, 512);
   const draw = (items: Point[], color: string, size: number) => {
     context.fillStyle = color;
     for (const point of items) context.fillRect(point.x * 2, point.y * 2, size, size);
   };
-  draw(terrain, '#244239', 2);
-  draw(objects.stands, '#8056a0', 4);
-  draw(objects.monsters, '#d04b3c', 4);
-  draw(objects.npcs, '#3a9d76', 4);
-  draw(objects.players, '#2464c1', 4);
-  context.strokeStyle = '#2464c1';
+  draw(terrain, '#4a3b30', 2);
+  draw(objects.stands, '#b48ae0', 4);
+  draw(objects.monsters, '#ff5a45', 4);
+  draw(objects.npcs, '#4cc38a', 4);
+  draw(objects.players, '#5aa8ff', 4);
+  context.strokeStyle = '#5aa8ff';
   context.lineWidth = 1;
   for (const point of objects.players) {
     context.beginPath();
@@ -148,9 +148,9 @@ export function GameMapViewer({ maps, websocketUrl }: { maps: string[]; websocke
         </div>
         <div className={styles.stats}>
           <strong>{name}</strong>
-          <span>{t.mapPlayers}: {counts.players}</span>
-          <span>{t.mapMonsters}: {counts.monsters}</span>
-          <span>{t.mapNpcs}: {counts.npcs}</span>
+          <span className={styles.players}>{t.mapPlayers}: {counts.players}</span>
+          <span className={styles.monsters}>{t.mapMonsters}: {counts.monsters}</span>
+          <span className={styles.npcs}>{t.mapNpcs}: {counts.npcs}</span>
         </div>
       </section>
       <aside className={styles.controls}>
