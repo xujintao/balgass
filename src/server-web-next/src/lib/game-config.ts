@@ -1,6 +1,7 @@
 import 'server-only';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { unstable_cache } from 'next/cache';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
@@ -45,6 +46,12 @@ export function parseGameMapNames(xml: string): string[] {
 function configUrl(): URL {
   const value = process.env.GAME_CONFIG_URL;
   if (!value) throw new Error('GAME_CONFIG_URL is required');
+  if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(value)) {
+    if (!value.endsWith('/') || value.includes('?') || value.includes('#')) {
+      throw new Error('GAME_CONFIG_URL must be a file or HTTPS directory URL');
+    }
+    return pathToFileURL(path.resolve(process.cwd(), value) + path.sep);
+  }
   let url: URL;
   try {
     url = new URL(value);
@@ -59,6 +66,10 @@ function configUrl(): URL {
     throw new Error('GAME_CONFIG_URL must be a file or HTTPS directory URL');
   }
   return url;
+}
+
+export function isLocalGameConfig(): boolean {
+  return configUrl().protocol === 'file:';
 }
 
 async function readGameConfig(base: URL, filename: GameConfigFile): Promise<string> {

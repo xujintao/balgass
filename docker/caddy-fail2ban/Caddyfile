@@ -26,14 +26,15 @@ game.r2f2.com {
 		file_server
 	}
 
-	@command {
+	@gameCommand {
 		method POST
-		path /api/command
+		path /api/game/command
 	}
-	handle @command {
+	handle @gameCommand {
 		basic_auth {
 			{$GAME_BASIC_AUTH_USER} {$GAME_BASIC_AUTH_PASSWORD_HASH}
 		}
+		rewrite * /api/command
 		reverse_proxy host.docker.internal:8080 {
 			header_up -Authorization
 		}

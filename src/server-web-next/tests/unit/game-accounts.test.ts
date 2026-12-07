@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 function configured() {
-  vi.stubEnv('GAME_API_URL', 'https://game.r2f2.com/api/command');
+  vi.stubEnv('GAME_API_URL', 'https://game.r2f2.com/api/game/command');
   vi.stubEnv('GAME_BASIC_AUTH_USER', 'nextjs');
   vi.stubEnv('GAME_BASIC_AUTH_PASSWORD', 'shared-password');
 }
@@ -27,7 +27,7 @@ describe('game account command service', () => {
 
     await expect(listGameAccounts(ctx)).resolves.toEqual([{ name: 'hero', characters: [{ name: 'Mage', level: 23 }] }]);
     const [url, init] = fetcher.mock.calls[0] as [URL, RequestInit];
-    expect(url.toString()).toBe('https://game.r2f2.com/api/command');
+    expect(url.toString()).toBe('https://game.r2f2.com/api/game/command');
     expect(init.headers).toMatchObject({ Authorization: authorization });
     expect(JSON.parse(init.body as string)).toEqual({ action: 'GetAccountList', in: { user_email: owner } });
   });
@@ -59,12 +59,25 @@ describe('game account command service', () => {
     await expect(listGameAccounts(ctx)).resolves.toEqual([]);
   });
 
+  it('allows local http command endpoint without Basic Auth credentials in non-production', async () => {
+    vi.stubEnv('GAME_API_URL', 'http://localhost:8080/api/command');
+    vi.stubEnv('GAME_BASIC_AUTH_USER', '');
+    vi.stubEnv('GAME_BASIC_AUTH_PASSWORD', '');
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ action: 'GetAccountList', out: [] }));
+    vi.stubGlobal('fetch', fetcher);
+
+    await expect(listGameAccounts(ctx)).resolves.toEqual([]);
+    const [url, init] = fetcher.mock.calls[0] as [URL, RequestInit];
+    expect(url.toString()).toBe('http://localhost:8080/api/command');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+  });
+
   it('fails closed without Basic Auth credentials or with an insecure production URL', async () => {
     configured();
     vi.stubEnv('GAME_BASIC_AUTH_PASSWORD', '');
     await expect(listGameAccounts(ctx)).rejects.toMatchObject({ code: 'GAME_UNAVAILABLE' });
     vi.stubEnv('GAME_BASIC_AUTH_PASSWORD', 'shared-password');
-    vi.stubEnv('GAME_API_URL', 'http://game.r2f2.com/api/command');
+    vi.stubEnv('GAME_API_URL', 'http://game.r2f2.com/api/game/command');
     await expect(listGameAccounts(ctx)).rejects.toMatchObject({ code: 'GAME_UNAVAILABLE' });
   });
 });

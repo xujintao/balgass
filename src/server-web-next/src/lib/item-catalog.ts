@@ -2,7 +2,7 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { ApiError } from './errors';
-import { readGameConfigFile } from './game-config';
+import { isLocalGameConfig, readGameConfigFile } from './game-config';
 import type { Locale } from './i18n';
 
 export const itemKindGroups = [
@@ -282,7 +282,7 @@ async function loadCatalog(): Promise<Catalog> {
 const cachedCatalog = unstable_cache(loadCatalog, ['item-catalog'], { revalidate: 60 });
 export async function getItemCatalog(): Promise<Catalog> {
   try {
-    return process.env.GAME_CONFIG_URL?.startsWith('file:')
+    return isLocalGameConfig()
       ? await loadCatalog()
       : await cachedCatalog();
   } catch (error) {

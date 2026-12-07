@@ -12,7 +12,7 @@ iptables rules or create a Docker network.
    and commands:
 
    ```text
-   GAME_API_URL=https://game.r2f2.com/api/command
+   GAME_API_URL=https://game.r2f2.com/api/game/command
    GAME_WEBSOCKET_URL=wss://game.r2f2.com/api/game
    GAME_CONFIG_URL=https://game.r2f2.com/config/
    GAME_BASIC_AUTH_USER=nextjs
@@ -59,7 +59,7 @@ No Docker network change is needed.
 2. Check `https://game.r2f2.com/config/IGC_MapList.xml` returns 401 without
    credentials and the XML with the configured Basic Auth credentials. Other
    files under `/config/` must return 404.
-3. Check that `/api/command` returns 401 without credentials or with incorrect
+3. Check that `/api/game/command` returns 401 without credentials or with incorrect
    credentials and succeeds with the configured Basic Auth credentials. Check
    `POST https://game.r2f2.com/api/connect/command` with `{"action":"GetServerList","in":{}}`
    succeeds without credentials and returns the visible online servers. Check

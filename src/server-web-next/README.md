@@ -44,11 +44,11 @@ Passkey 是 Supabase 的实验接口；`@supabase/supabase-js` 固定为 2.105.0
 
 ## API 与会话
 
-游戏账号列表与创建由 Next.js 服务层通过游戏服务的 `/api/command` 执行。开发环境可将 `GAME_API_URL` 指向本机 `http://localhost:8080/api/command`，并设置示例 Basic Auth 变量；本机游戏服务忽略这组凭据。生产环境须使用 `https://game.r2f2.com/api/command`，由 Caddy 使用 Basic Auth 保护命令接口。Next.js 服务端通过 `GAME_BASIC_AUTH_USER` 和 `GAME_BASIC_AUTH_PASSWORD` 发送凭据。该凭据也可读取游戏配置，并授权 `/api/command` 的全部命令，包括删除账号及 bot 管理；Next.js 玩家功能目前只调用 `GetAccountList` 和 `CreateAccount`。生产凭据仅存于服务端环境，不提交到版本库。旧 `/api/accounts` 和 `/api/bots` 接口已移除。
+游戏账号列表与创建由 Next.js 服务层通过游戏服务的 `/api/command` 执行。开发环境可将 `GAME_API_URL` 指向本机 `http://localhost:8080/api/command`，不需要配置 Basic Auth 变量；本机游戏服务忽略这组凭据。生产环境须使用 `https://game.r2f2.com/api/game/command`，由 Caddy 使用 Basic Auth 保护命令接口并重写为 `/api/command` 转发给游戏服务。Next.js 服务端通过 `GAME_BASIC_AUTH_USER` 和 `GAME_BASIC_AUTH_PASSWORD` 发送凭据。该凭据也可读取游戏配置，并授权 `/api/command` 的全部命令，包括删除账号及 bot 管理；Next.js 玩家功能目前只调用 `GetAccountList` 和 `CreateAccount`。生产凭据仅存于服务端环境，不提交到版本库。旧 `/api/accounts` 和 `/api/bots` 接口已移除。
 
-部署时由 `game.r2f2.com` 的 HTTPS 入口代理 `/api/command` 与公开的 `/api/game` WebSocket；现有 VPS 防火墙规则继续阻止公网直连 8080。server-game 不再认证直接访问其命令接口的请求，同一 Docker 网桥中的容器可绕过 Caddy。部署时需协调切换 Caddy、游戏服务和网站；旧 Django 账号接口不参与新网站调用。
+部署时由 `game.r2f2.com` 的 HTTPS 入口代理 `/api/game/command` 与公开的 `/api/game` WebSocket；现有 VPS 防火墙规则继续阻止公网直连 8080。server-game 不再认证直接访问其命令接口的请求，同一 Docker 网桥中的容器可绕过 Caddy。部署时需协调切换 Caddy、游戏服务和网站；旧 Django 账号接口不参与新网站调用。
 
-公开的 `/game` 与 `/items` 页面使用三个独立地址：`GAME_API_URL` 仅供 Next.js 服务端执行命令，`GAME_WEBSOCKET_URL` 传给浏览器连接实时地图，`GAME_CONFIG_URL` 仅供 Next.js 服务端读取配置目录。本地在 `.env.local` 设置 `GAME_CONFIG_URL=file:///home/pi/balgass/config/server-game-common/IGCData/`，直接读取 XML；生产设置 `GAME_CONFIG_URL=https://game.r2f2.com/config/`、`GAME_WEBSOCKET_URL=wss://game.r2f2.com/api/game`。三个变量均需显式配置，目录 URL 必须以 `/` 结尾。地图与道具配置的 HTTPS 解析结果缓存 60 秒；本地文件不缓存。
+公开的 `/game` 与 `/items` 页面使用三个独立地址：`GAME_API_URL` 仅供 Next.js 服务端执行命令，`GAME_WEBSOCKET_URL` 传给浏览器连接实时地图，`GAME_CONFIG_URL` 仅供 Next.js 服务端读取配置目录。本地在 `.env.local` 设置 `GAME_CONFIG_URL=../../config/server-game-common/IGCData/`（相对 `src/server-web-next` 的跨平台目录路径，也支持 `file:///` 绝对 URL），直接读取 XML；生产设置 `GAME_CONFIG_URL=https://game.r2f2.com/config/`、`GAME_WEBSOCKET_URL=wss://game.r2f2.com/api/game`。三个变量均需显式配置，目录 URL 必须以 `/` 结尾。地图与道具配置的 HTTPS 解析结果缓存 60 秒；本地文件不缓存。
 
 Caddy 容器将 VPS 的 `IGCData` 目录只读挂载到 `/srv/game-config`，例如使用 `-v ~/balgass/config/server-game-common/IGCData:/srv/game-config:ro`。在现有 `game.r2f2.com` 站点中增加以下路由；`/config/` 只放行列出的文件，不要对整个目录启用 `file_server`：
 
@@ -71,10 +71,11 @@ handle @gameConfigFiles {
 handle /api/game {
     reverse_proxy server-game:8080
 }
-handle /api/command {
+handle /api/game/command {
     basic_auth {
         nextjs <同一密码的哈希>
     }
+    rewrite * /api/command
     reverse_proxy server-game:8080 {
         header_up -Authorization
     }

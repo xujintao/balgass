@@ -17,17 +17,19 @@ function endpoint() {
   let url: URL;
   try { url = new URL(value); } catch { throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务配置无效。'); }
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if ((url.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && url.protocol === 'http:' && local)) ||
-    url.pathname !== '/api/command' || url.username || url.password || url.search || url.hash)
+  if (url.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && url.protocol === 'http:' && local))
     throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务配置无效。');
   return url;
 }
 
-function gameBasicAuthorization() {
+function gameBasicAuthorization(url: URL) {
   const user = process.env.GAME_BASIC_AUTH_USER;
   const password = process.env.GAME_BASIC_AUTH_PASSWORD;
-  if (!user || !password)
-    throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务未配置。');
+  if (!user || !password) {
+    if (url.protocol === 'https:')
+      throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务未配置。');
+    return null;
+  }
   return `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
 }
 
@@ -39,12 +41,14 @@ function email(ctx: UserContext) {
 
 async function gameRequest(action: 'GetAccountList' | 'CreateAccount', input: Record<string, string>) {
   const url = endpoint();
-  const authorization = gameBasicAuthorization();
+  const authorization = gameBasicAuthorization(url);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (authorization) headers.Authorization = authorization;
   let response: Response;
   try {
     response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: authorization },
+      headers,
       body: JSON.stringify({ action, in: input }),
       cache: 'no-store',
       signal: AbortSignal.timeout(10000),

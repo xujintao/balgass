@@ -40,6 +40,15 @@ describe('game map configuration', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it('reads a configured relative local directory without a network request', async () => {
+    vi.stubEnv('GAME_CONFIG_URL', '../../config/server-game-common/IGCData/');
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const names = await getGameMapNames();
+    expect(names.length).toBeGreaterThan(0);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('reads local changes on the next request without retaining parsed results', async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'game-config-'));
     try {
@@ -71,6 +80,8 @@ describe('game map configuration', () => {
   it('fails closed on missing, insecure or malformed sources', async () => {
     await expect(getGameMapNames()).rejects.toThrow('GAME_CONFIG_URL is required');
     vi.stubEnv('GAME_CONFIG_URL', 'http://game.r2f2.com/config/');
+    await expect(getGameMapNames()).rejects.toThrow();
+    vi.stubEnv('GAME_CONFIG_URL', '../../config/server-game-common/IGCData');
     await expect(getGameMapNames()).rejects.toThrow();
     vi.stubEnv('GAME_CONFIG_URL', 'https://game.r2f2.com/config/');
     await expect(getGameMapNames()).rejects.toThrow('credentials');
