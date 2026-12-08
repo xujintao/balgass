@@ -237,9 +237,9 @@ header {
 }
 /* ===== Layout: main ===== */
 main {
-  max-width: var(--container);
+  max-width: calc(var(--container) + 48px);
   margin: auto;
-  padding: 56px 24px 80px;
+  padding: 32px 24px 48px;
   min-height: calc(100vh - var(--header-height));
   display: flex;
   align-items: flex-start;
@@ -508,7 +508,7 @@ button:disabled {
 }
 .hero {
   position: relative;
-  padding: 72px 56px;
+  padding: 48px 40px;
   border: 1px solid var(--line);
   border-radius: 24px;
   background:
@@ -531,7 +531,7 @@ button:disabled {
 }
 .hero h1 {
   max-width: 640px;
-  margin: 16px 0 18px;
+  margin: 12px 0 16px;
   font-size: clamp(34px, 5vw, 56px);
   line-height: 1.1;
   letter-spacing: -0.03em;
@@ -545,7 +545,7 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 36px;
+  margin-top: 28px;
 }
 .hero-actions .button-link {
   margin: 0;
@@ -685,7 +685,7 @@ button:disabled {
 /* ===== Responsive ===== */
 @media (max-width: 860px) {
   .features { grid-template-columns: 1fr; }
-  .hero { padding: 48px 32px; }
+  .hero { padding: 40px 32px; }
 }
 @media (max-width: 700px) {
   .game-account-layout { grid-template-columns: 1fr; }
@@ -700,14 +700,14 @@ button:disabled {
     padding: 0 16px;
   }
   main {
-    padding: 28px 16px 56px;
+    padding: 20px 16px 32px;
     min-height: calc(100vh - 60px);
   }
   .card {
     padding: 26px;
   }
   .hero {
-    padding: 40px 24px;
+    padding: 32px 24px;
     border-radius: var(--radius-lg);
   }
   h1 {
