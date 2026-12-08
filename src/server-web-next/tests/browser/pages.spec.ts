@@ -138,6 +138,10 @@ test('公开首页、账号导航与页面标题', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: '你的 r2f2，从这里开始。' }),
   ).toBeVisible();
+  await expect(page.locator('.features .feature')).toHaveCount(3);
+  await expect(
+    page.getByRole('heading', { name: '游戏服务器' }),
+  ).toBeVisible();
   await expect(
     page
       .getByRole('navigation', { name: '账号导航' })

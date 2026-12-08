@@ -17,6 +17,7 @@ import {
 import { me, changeNickname } from './profile';
 import { passkeyRequest } from './passkeys';
 import { createGameAccount, listGameAccounts } from './game-accounts';
+import { listGameServers } from './game-servers';
 import { listItems, parseItemKind } from './item-catalog';
 import { createOrder, listOrders } from './item-orders';
 import { changeUserRole, listAdminUsers } from './admin-users';
@@ -47,6 +48,7 @@ const routes: Record<string, string[]> = {
   me: ['GET'],
   'me/nickname': ['PATCH'],
   'game/accounts': ['GET', 'POST'],
+  'game/servers': ['GET'],
   items: ['GET'],
   orders: ['GET', 'POST'],
   'admin/users': ['GET'],
@@ -110,6 +112,7 @@ export async function dispatch(request: Request, path: string) {
     if (!isApp(request) || request.headers.has('origin'))
       assertOrigin(request.headers, config().origin);
   }
+  if (path === 'game/servers' && method === 'GET') return listGameServers();
   const client = supabase();
   if (path === 'auth/otp/send' && method === 'POST') {
     const input = otpSend.parse(await body(request));

@@ -91,6 +91,18 @@
         }
       }
     },
+    "/game/servers": {
+      "get": {
+        "summary": "List online game servers",
+        "operationId": "get_game_servers",
+        "security": [],
+        "responses": {
+          "200": { "description": "Online game servers ordered by server code", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/GameServer" } } } } } } },
+          "502": { "description": "GAME_SERVERS_UNAVAILABLE" },
+          "503": { "description": "GAME_SERVERS_UNAVAILABLE" }
+        }
+      }
+    },
     "/game/accounts": {
       "get": {
         "summary": "List the authenticated player's game accounts",
@@ -2603,6 +2615,16 @@
               }
             }
           }
+        }
+      },
+      "GameServer": {
+        "type": "object",
+        "required": ["code", "name", "percent", "nonPvp"],
+        "properties": {
+          "code": { "type": "integer", "minimum": 0 },
+          "name": { "type": "string" },
+          "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "nonPvp": { "type": "boolean" }
         }
       },
       "RegistrationVerify": {
