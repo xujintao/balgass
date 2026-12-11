@@ -149,8 +149,9 @@ func (s ServerStateSlice) Swap(i, j int) {
 
 type ServerConfig struct {
 	Code    int    `json:"code"`
-	Host    string `json:"host"`
-	Port    int    `json:"port"`
+	Host    string `json:"-"`
+	Port    int    `json:"-"`
+	URL     string `json:"url"`
 	Visible bool   `json:"-"`
 	Name    string `json:"name"`
 }
@@ -161,12 +162,17 @@ type MsgRegister struct {
 }
 
 func (msg *MsgRegister) Unmarshal(buf []byte) error {
-	if len(buf) < 25 || buf[0] != 0 {
+	if len(buf) < 26 || buf[0] != 0 {
 		return fmt.Errorf("invalid server registration length or prefix")
 	}
 	nameLen := int(buf[24])
-	if nameLen == 0 || nameLen > 64 || len(buf) != 25+nameLen {
+	nameEnd := 25 + nameLen
+	if nameLen == 0 || nameLen > 64 || len(buf) <= nameEnd {
 		return fmt.Errorf("invalid server name length")
+	}
+	urlLen := int(buf[nameEnd])
+	if urlLen == 0 || urlLen > 128 || len(buf) != nameEnd+1+urlLen {
+		return fmt.Errorf("invalid server url length")
 	}
 	code := int(binary.LittleEndian.Uint16(buf[1:3]))
 	host := strings.TrimRight(string(buf[5:21]), "\x00")
@@ -174,12 +180,17 @@ func (msg *MsgRegister) Unmarshal(buf []byte) error {
 		return fmt.Errorf("invalid server host")
 	}
 	port := int(binary.LittleEndian.Uint16(buf[21:23]))
-	if port == 0 || buf[23] > 1 || !utf8.Valid(buf[25:]) || strings.TrimSpace(string(buf[25:])) == "" {
+	nameBytes := buf[25:nameEnd]
+	if port == 0 || buf[23] > 1 || !utf8.Valid(nameBytes) || strings.TrimSpace(string(nameBytes)) == "" {
 		return fmt.Errorf("invalid server port, visibility or name")
 	}
-	name := string(buf[25:])
+	rawURL := string(buf[nameEnd+1:])
+	if !utils.ValidHTTPURL(rawURL) {
+		return fmt.Errorf("invalid server url")
+	}
+	name := string(nameBytes)
 	msg.ServerState = ServerState{Code: code, Name: name, Percent: int(buf[3]), Type_: int(buf[4])}
-	msg.Config = ServerConfig{Code: code, Host: host, Port: port, Visible: buf[23] == 1, Name: name}
+	msg.Config = ServerConfig{Code: code, Host: host, Port: port, Visible: buf[23] == 1, Name: name, URL: rawURL}
 	if msg.Percent > 100 {
 		return fmt.Errorf("invalid server load")
 	}

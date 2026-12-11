@@ -12,17 +12,16 @@ iptables rules or create a Docker network.
    and commands:
 
    ```text
-   GAME_API_URL=https://game.r2f2.com/api/game/command
-   GAME_WEBSOCKET_URL=wss://game.r2f2.com/api/game
+   CONNECT_API_URL=https://game.r2f2.com/api/connect/command
    GAME_CONFIG_URL=https://game.r2f2.com/config/
-   GAME_BASIC_AUTH_USER=nextjs
-   GAME_BASIC_AUTH_PASSWORD=<random password>
+   CADDY_BASIC_AUTH_USER=nextjs
+   CADDY_BASIC_AUTH_PASSWORD=<random password>
    ```
 
 3. Run `docker run --rm -it caddy:2-alpine caddy hash-password` and enter the
-   **same** password. Copy `.env.example` to `.env`, set `GAME_BASIC_AUTH_USER`
+   **same** password. Copy `.env.example` to `.env`, set `CADDY_BASIC_AUTH_USER`
    to the same username configured in Vercel, and put the resulting hash in
-   `GAME_BASIC_AUTH_PASSWORD_HASH`. The `.env` file is gitignored.
+   `CADDY_BASIC_AUTH_PASSWORD_HASH`. The `.env` file is gitignored.
 4. Set `UPDATE_HOST_URL=patch.game.r2f2.com` in
    `~/balgass/docker/server-connect/.env` and restart server-connect.
    Its updater configuration documents HTTP/FTP support, so this Caddy setup
@@ -59,12 +58,12 @@ No Docker network change is needed.
 2. Check `https://game.r2f2.com/config/IGC_MapList.xml` returns 401 without
    credentials and the XML with the configured Basic Auth credentials. Other
    files under `/config/` must return 404.
-3. Check that `/api/game/command` returns 401 without credentials or with incorrect
+3. Check that `/s1/api/game/command` returns 401 without credentials or with incorrect
    credentials and succeeds with the configured Basic Auth credentials. Check
    `POST https://game.r2f2.com/api/connect/command` with `{"action":"GetServerList","in":{}}`
    succeeds without credentials and returns the visible online servers. Check
-   a browser WebSocket at `wss://game.r2f2.com/api/game`. The game service no
-   longer authenticates direct `/api/command` requests; containers on the same
+   a browser WebSocket at `wss://game.r2f2.com/s1/api/game`. The game service no
+   longer authenticates direct `/api/game/command` requests; containers on the same
    Docker bridge can bypass Caddy and execute commands.
 4. Check `/grafana/` returns 404 and `/pgadmin/` loads its login page.
    Check `http://patch.game.r2f2.com/version.wvd` returns the copied file

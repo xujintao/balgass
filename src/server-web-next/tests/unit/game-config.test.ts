@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 
-import { gameWebSocketUrl, getGameMapNames, parseGameMapNames } from '../../src/lib/game-config';
+import { getGameMapNames, parseGameMapNames } from '../../src/lib/game-config';
 
 const fixtureUrl = new URL('../fixtures/', import.meta.url);
 
@@ -65,8 +65,8 @@ describe('game map configuration', () => {
 
   it('reads the exact HTTPS file with separate Basic Auth credentials', async () => {
     vi.stubEnv('GAME_CONFIG_URL', 'https://game.r2f2.com/config/');
-    vi.stubEnv('GAME_BASIC_AUTH_USER', 'nextjs');
-    vi.stubEnv('GAME_BASIC_AUTH_PASSWORD', 'read-only-password');
+    vi.stubEnv('CADDY_BASIC_AUTH_USER', 'nextjs');
+    vi.stubEnv('CADDY_BASIC_AUTH_PASSWORD', 'read-only-password');
     const xml = await readFile(fileURLToPath(new URL('IGC_MapList.xml', fixtureUrl)), 'utf8');
     const fetcher = vi.fn().mockResolvedValue(new Response(xml));
     vi.stubGlobal('fetch', fetcher);
@@ -85,18 +85,9 @@ describe('game map configuration', () => {
     await expect(getGameMapNames()).rejects.toThrow();
     vi.stubEnv('GAME_CONFIG_URL', 'https://game.r2f2.com/config/');
     await expect(getGameMapNames()).rejects.toThrow('credentials');
-    vi.stubEnv('GAME_BASIC_AUTH_USER', 'nextjs');
-    vi.stubEnv('GAME_BASIC_AUTH_PASSWORD', 'read-only-password');
+    vi.stubEnv('CADDY_BASIC_AUTH_USER', 'nextjs');
+    vi.stubEnv('CADDY_BASIC_AUTH_PASSWORD', 'read-only-password');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 401 })));
     await expect(getGameMapNames()).rejects.toThrow('401');
-  });
-
-  it('accepts only ws or wss URLs without embedded credentials', () => {
-    vi.stubEnv('GAME_WEBSOCKET_URL', 'wss://game.r2f2.com/api/game');
-    expect(gameWebSocketUrl()).toBe('wss://game.r2f2.com/api/game');
-    vi.stubEnv('GAME_WEBSOCKET_URL', 'https://game.r2f2.com/api/game');
-    expect(gameWebSocketUrl).toThrow();
-    vi.stubEnv('GAME_WEBSOCKET_URL', 'wss://name:password@game.r2f2.com/api/game');
-    expect(gameWebSocketUrl).toThrow();
   });
 });

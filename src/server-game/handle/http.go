@@ -39,7 +39,7 @@ func (h *httpHandle) init() {
 	}
 	h.GET("/", h.handleHome)
 	h.GET("/api/game", h.handleGame)
-	h.POST("/api/command", h.handleCommand, h.handleErr)
+	h.POST("/api/game/command", h.handleCommand, h.handleErr)
 }
 
 func (h *httpHandle) setErr(c *gin.Context, service int, err error) {

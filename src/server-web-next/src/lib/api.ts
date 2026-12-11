@@ -17,7 +17,7 @@ import {
 import { me, changeNickname } from './profile';
 import { passkeyRequest } from './passkeys';
 import { createGameAccount, listGameAccounts } from './game-accounts';
-import { listGameServers } from './game-servers';
+import { getGameServer, listGameServers } from './game-servers';
 import { listItems, parseItemKind } from './item-catalog';
 import { createOrder, listOrders } from './item-orders';
 import { changeUserRole, listAdminUsers } from './admin-users';
@@ -91,7 +91,8 @@ export async function dispatch(request: Request, path: string) {
   const method = request.method;
   const allowed =
     routes[path] ??
-    (/^auth\/passkeys\/[0-9a-f-]+$/i.test(path) ? ['DELETE'] :
+    (/^game\/servers\/\d+$/.test(path) ? ['GET'] :
+      /^auth\/passkeys\/[0-9a-f-]+$/i.test(path) ? ['DELETE'] :
       /^admin\/users\/[0-9a-f-]+\/role$/i.test(path) ? ['PATCH'] : undefined);
   if (!allowed) throw new ApiError(404, 'NOT_FOUND', '接口不存在。');
   if (!allowed.includes(method))
@@ -113,6 +114,8 @@ export async function dispatch(request: Request, path: string) {
       assertOrigin(request.headers, config().origin);
   }
   if (path === 'game/servers' && method === 'GET') return listGameServers();
+  const gameServerMatch = /^game\/servers\/(\d+)$/.exec(path);
+  if (gameServerMatch && method === 'GET') return getGameServer(Number(gameServerMatch[1]));
   const client = supabase();
   if (path === 'auth/otp/send' && method === 'POST') {
     const input = otpSend.parse(await body(request));

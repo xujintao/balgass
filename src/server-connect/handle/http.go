@@ -29,7 +29,7 @@ func (h *httpHandle) init() {
 		h.commands[cmd.Action] = cmd
 	}
 	h.mux = http.NewServeMux()
-	h.mux.HandleFunc("/api/command", h.handleCommand)
+	h.mux.HandleFunc("/api/connect/command", h.handleCommand)
 }
 
 func (h *httpHandle) ServeHTTP(w http.ResponseWriter, r *http.Request) {

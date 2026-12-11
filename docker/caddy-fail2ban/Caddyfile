@@ -1,3 +1,28 @@
+(game_server) {
+	handle_path /{args[0]}/* {
+		@gameCommand {
+			method POST
+			path /api/game/command
+		}
+		handle @gameCommand {
+			basic_auth {
+				{$CADDY_BASIC_AUTH_USER} {$CADDY_BASIC_AUTH_PASSWORD_HASH}
+			}
+			reverse_proxy host.docker.internal:{args[1]} {
+				header_up -Authorization
+			}
+		}
+
+		handle /api/game {
+			reverse_proxy host.docker.internal:{args[1]}
+		}
+
+		handle {
+			respond 404
+		}
+	}
+}
+
 game.r2f2.com {
 	log {
 		output file /var/log/caddy/access.log {
@@ -19,38 +44,21 @@ game.r2f2.com {
 	}
 	handle @gameConfigFiles {
 		basic_auth {
-			{$GAME_BASIC_AUTH_USER} {$GAME_BASIC_AUTH_PASSWORD_HASH}
+			{$CADDY_BASIC_AUTH_USER} {$CADDY_BASIC_AUTH_PASSWORD_HASH}
 		}
 		root * /srv/game-config
 		uri strip_prefix /config
 		file_server
 	}
 
-	@gameCommand {
-		method POST
-		path /api/game/command
-	}
-	handle @gameCommand {
-		basic_auth {
-			{$GAME_BASIC_AUTH_USER} {$GAME_BASIC_AUTH_PASSWORD_HASH}
-		}
-		rewrite * /api/command
-		reverse_proxy host.docker.internal:8080 {
-			header_up -Authorization
-		}
-	}
-
-	handle /api/game {
-		reverse_proxy host.docker.internal:8080
-	}
+	import game_server s1 8081
 
 	@connectCommand {
 		method POST
 		path /api/connect/command
 	}
 	handle @connectCommand {
-		rewrite * /api/command
-		reverse_proxy host.docker.internal:8081
+		reverse_proxy host.docker.internal:8080
 	}
 
 	handle /pgadmin {

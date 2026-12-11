@@ -27,7 +27,7 @@ func TestCommandRequests(t *testing.T) {
 		{"unknown command", `{"action":"Unknown"}`, http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, "/api/command", strings.NewReader(tc.body))
+			request := httptest.NewRequest(http.MethodPost, "/api/game/command", strings.NewReader(tc.body))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
 			HTTPHandle.ServeHTTP(response, request)
@@ -73,7 +73,7 @@ func TestCreateAccountCommandResponse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/command", strings.NewReader(string(body)))
+	request := httptest.NewRequest(http.MethodPost, "/api/game/command", strings.NewReader(string(body)))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	HTTPHandle.ServeHTTP(response, request)

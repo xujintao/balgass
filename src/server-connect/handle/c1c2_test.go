@@ -23,8 +23,8 @@ func TestMain(m *testing.M) {
 		for {
 			select {
 			case <-t1s.C:
-				in1 := registration(0, 0x30, 0, "Test 0", 56900)
-				in2 := registration(1, 0x40, 1, "Test 1", 56901)
+				in1 := registration(0, 0x30, 0, "Test 0", "http://localhost:8081", 56900)
+				in2 := registration(1, 0x40, 1, "Test 1", "http://localhost:8082", 56901)
 				C1C2Handle.HandleUDP(&c1c2.Request{Body: in1}, nil)
 				C1C2Handle.HandleUDP(&c1c2.Request{Body: in2}, nil)
 			case <-ctx.Done():
@@ -58,13 +58,15 @@ func TestMain(m *testing.M) {
 	m.Run()
 }
 
-func registration(code int, percent byte, type_ byte, name string, port int) []byte {
+func registration(code int, percent byte, type_ byte, name, rawURL string, port int) []byte {
 	buf := []byte{0x01, 0x00, byte(code), byte(code >> 8), percent, type_}
 	var ip [16]byte
 	copy(ip[:], "127.0.0.1")
 	buf = append(buf, ip[:]...)
 	buf = append(buf, byte(port), byte(port>>8), 1, byte(len(name)))
-	return append(buf, name...)
+	buf = append(buf, name...)
+	buf = append(buf, byte(len(rawURL)))
+	return append(buf, rawURL...)
 }
 
 type item struct {

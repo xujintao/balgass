@@ -2,6 +2,7 @@ package utils
 
 import (
 	"net"
+	"net/url"
 	"strings"
 )
 
@@ -41,4 +42,28 @@ func ValidAddress(address string) bool {
 
 func asciiAlphaNumeric(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+}
+
+// ValidHTTPURL reports whether raw is a valid HTTP(S) base URL of at most 128
+// ASCII bytes without credentials, query, fragment, or trailing slash.
+func ValidHTTPURL(raw string) bool {
+	if len(raw) == 0 || len(raw) > 128 || strings.HasSuffix(raw, "/") {
+		return false
+	}
+	for i := 0; i < len(raw); i++ {
+		if raw[i] <= 0x20 || raw[i] >= 0x7f {
+			return false
+		}
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return false
+	}
+	if u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+		return false
+	}
+	return true
 }

@@ -80,8 +80,8 @@ async function readGameConfig(base: URL, filename: GameConfigFile): Promise<stri
     if (contents.byteLength > MAX_CONFIG_BYTES) throw new Error('Game config is too large');
     xml = contents.toString('utf8');
   } else {
-    const user = process.env.GAME_BASIC_AUTH_USER;
-    const password = process.env.GAME_BASIC_AUTH_PASSWORD;
+    const user = process.env.CADDY_BASIC_AUTH_USER;
+    const password = process.env.CADDY_BASIC_AUTH_PASSWORD;
     if (!user || !password) throw new Error('Game config credentials are required');
     const authorization = Buffer.from(`${user}:${password}`).toString('base64');
     const response = await fetch(url, {
@@ -117,22 +117,4 @@ export async function getGameMapNames(): Promise<string[]> {
   return base.protocol === 'file:'
     ? loadGameMapNames(base.href)
     : cachedGameMapNames(base.href);
-}
-
-export function gameWebSocketUrl(): string {
-  const value = process.env.GAME_WEBSOCKET_URL;
-  if (!value) throw new Error('GAME_WEBSOCKET_URL is required');
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error('GAME_WEBSOCKET_URL is invalid');
-  }
-  if (
-    !['ws:', 'wss:'].includes(url.protocol) ||
-    url.username || url.password || url.search || url.hash
-  ) {
-    throw new Error('GAME_WEBSOCKET_URL is invalid');
-  }
-  return url.href;
 }

@@ -122,6 +122,9 @@ func init() {
 	if len(Server.Name) == 0 || len(Server.Name) > 64 || strings.TrimSpace(Server.Name) == "" || !utf8.ValidString(Server.Name) {
 		log.Fatal("NAME: must contain 1 to 64 bytes")
 	}
+	if !utils.ValidHTTPURL(Server.HTTPURL) {
+		log.Fatal("HTTP_URL: must be a valid HTTP(S) base URL of at most 128 ASCII bytes without trailing slash")
+	}
 	for name, port := range map[string]int{
 		"GAME_SERVER_PORT":    Server.Port,
 		"CONNECT_SERVER_PORT": Server.ConnectServerPort,
@@ -216,6 +219,7 @@ type configServer struct {
 	Host                  string   `envconfig:"GAME_SERVER_HOST" required:"true"`
 	Port                  int      `envconfig:"GAME_SERVER_PORT" required:"true"`
 	HTTPPort              int      `envconfig:"HTTP_PORT" required:"true"`
+	HTTPURL               string   `envconfig:"HTTP_URL" required:"true"`
 	ConnectServerHost     string   `envconfig:"CONNECT_SERVER_HOST" required:"true"`
 	ConnectServerPort     int      `envconfig:"CONNECT_SERVER_PORT" required:"true"`
 	DBName                string   `envconfig:"DB_NAME" required:"true"`

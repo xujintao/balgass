@@ -73,6 +73,7 @@ func (g *game) Start() {
 				serverRegister.Code = conf.Server.Code
 				serverRegister.Host = conf.Server.Host
 				serverRegister.Port = conf.Server.Port
+				serverRegister.URL = conf.Server.HTTPURL
 				serverRegister.Visible = conf.Server.Visible
 				serverRegister.Name = conf.Server.Name
 				nonPVP := 0

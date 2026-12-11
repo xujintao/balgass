@@ -524,4 +524,29 @@ describe('认证 API', () => {
     expect(refresh.status).toBe(502);
     expect(mock.jar.get(REFRESH_COOKIE)).toBe('refresh');
   });
+  it('按编号查询单服连接地址无需登录态', async () => {
+    vi.stubEnv('CONNECT_API_URL', 'https://game.r2f2.com/api/connect/command');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json({
+          action: 'GetServer',
+          out: { server: { code: 1, name: 'Regular', url: 'https://game.r2f2.com/s1' } },
+        }),
+      ),
+    );
+    try {
+      const res = await handle(
+        new Request('http://localhost:3000/api/v1/game/servers/1'),
+        'game/servers/1',
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        data: { code: 1, name: 'Regular', wsUrl: 'wss://game.r2f2.com/s1/api/game' },
+      });
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
 });

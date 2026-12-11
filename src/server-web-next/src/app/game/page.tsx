@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { GameMapViewer } from '@/components/game-map-viewer';
-import { gameWebSocketUrl, getGameMapNames } from '@/lib/game-config';
+import { getGameMapNames } from '@/lib/game-config';
+import { getDefaultGameServerEndpoint } from '@/lib/game-servers';
 import { siteDictionary } from '@/lib/i18n-server';
 import styles from './game.module.css';
 
@@ -29,7 +30,7 @@ export default async function GamePage() {
 
   let websocketUrl: string | null = null;
   try {
-    websocketUrl = gameWebSocketUrl();
+    websocketUrl = (await getDefaultGameServerEndpoint()).wsUrl;
   } catch (error) {
     console.error('Unable to configure game WebSocket:', error);
   }

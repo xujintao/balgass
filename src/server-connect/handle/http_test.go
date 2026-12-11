@@ -18,19 +18,20 @@ func TestHTTPCommandRequests(t *testing.T) {
 		name, method, path, body string
 		want                     int
 	}{
-		{"get server list empty in", http.MethodPost, "/api/command", `{"action":"GetServerList"}`, http.StatusOK},
-		{"get server list object in", http.MethodPost, "/api/command", `{"action":"GetServerList","in":{}}`, http.StatusOK},
-		{"get server code 0", http.MethodPost, "/api/command", `{"action":"GetServer","in":{"code":0}}`, http.StatusOK},
-		{"get server code 1", http.MethodPost, "/api/command", `{"action":"GetServer","in":{"code":1}}`, http.StatusOK},
-		{"get server default code 0", http.MethodPost, "/api/command", `{"action":"GetServer","in":{}}`, http.StatusOK},
-		{"get server negative code", http.MethodPost, "/api/command", `{"action":"GetServer","in":{"code":-1}}`, http.StatusBadRequest},
-		{"get server out of range code", http.MethodPost, "/api/command", `{"action":"GetServer","in":{"code":70000}}`, http.StatusBadRequest},
-		{"get server invalid in type", http.MethodPost, "/api/command", `{"action":"GetServer","in":[]}`, http.StatusBadRequest},
-		{"get server not found", http.MethodPost, "/api/command", `{"action":"GetServer","in":{"code":99}}`, http.StatusNotFound},
-		{"unknown command", http.MethodPost, "/api/command", `{"action":"Unknown"}`, http.StatusBadRequest},
-		{"missing action", http.MethodPost, "/api/command", `{"in":{}}`, http.StatusBadRequest},
-		{"invalid json", http.MethodPost, "/api/command", `{`, http.StatusBadRequest},
-		{"method not allowed", http.MethodGet, "/api/command", ``, http.StatusMethodNotAllowed},
+		{"get server list empty in", http.MethodPost, "/api/connect/command", `{"action":"GetServerList"}`, http.StatusOK},
+		{"get server list object in", http.MethodPost, "/api/connect/command", `{"action":"GetServerList","in":{}}`, http.StatusOK},
+		{"get server code 0", http.MethodPost, "/api/connect/command", `{"action":"GetServer","in":{"code":0}}`, http.StatusOK},
+		{"get server code 1", http.MethodPost, "/api/connect/command", `{"action":"GetServer","in":{"code":1}}`, http.StatusOK},
+		{"get server default code 0", http.MethodPost, "/api/connect/command", `{"action":"GetServer","in":{}}`, http.StatusOK},
+		{"get server negative code", http.MethodPost, "/api/connect/command", `{"action":"GetServer","in":{"code":-1}}`, http.StatusBadRequest},
+		{"get server out of range code", http.MethodPost, "/api/connect/command", `{"action":"GetServer","in":{"code":70000}}`, http.StatusBadRequest},
+		{"get server invalid in type", http.MethodPost, "/api/connect/command", `{"action":"GetServer","in":[]}`, http.StatusBadRequest},
+		{"get server not found", http.MethodPost, "/api/connect/command", `{"action":"GetServer","in":{"code":99}}`, http.StatusNotFound},
+		{"unknown command", http.MethodPost, "/api/connect/command", `{"action":"Unknown"}`, http.StatusBadRequest},
+		{"missing action", http.MethodPost, "/api/connect/command", `{"in":{}}`, http.StatusBadRequest},
+		{"invalid json", http.MethodPost, "/api/connect/command", `{`, http.StatusBadRequest},
+		{"method not allowed", http.MethodGet, "/api/connect/command", ``, http.StatusMethodNotAllowed},
+		{"legacy route", http.MethodPost, "/api/command", `{}`, http.StatusNotFound},
 		{"unknown route", http.MethodPost, "/api/servers", `{}`, http.StatusNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -47,7 +48,7 @@ func TestHTTPCommandRequests(t *testing.T) {
 
 func TestHTTPCommandResponses(t *testing.T) {
 	// Register a hidden server to verify HTTP endpoints exclude invisible servers.
-	hidden := registrationWithVisible(2, 0x50, 0, "Hidden", 56902, 0)
+	hidden := registrationWithVisible(2, 0x50, 0, "Hidden", "http://localhost:8083", 56902, 0)
 	C1C2Handle.HandleUDP(&c1c2.Request{Body: hidden}, nil)
 	t.Cleanup(func() {
 		service.Service.ServerAction("Unregister", &model.MsgUnregister{Code: 2})
@@ -55,7 +56,7 @@ func TestHTTPCommandResponses(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 
 	// GetServerList
-	listReq := httptest.NewRequest(http.MethodPost, "/api/command", strings.NewReader(`{"action":"GetServerList","in":{}}`))
+	listReq := httptest.NewRequest(http.MethodPost, "/api/connect/command", strings.NewReader(`{"action":"GetServerList","in":{}}`))
 	listReq.Header.Set("Content-Type", "application/json")
 	listResp := httptest.NewRecorder()
 	HTTPHandle.ServeHTTP(listResp, listReq)
@@ -78,27 +79,31 @@ func TestHTTPCommandResponses(t *testing.T) {
 	}
 
 	// GetServer for visible server
-	serverReq := httptest.NewRequest(http.MethodPost, "/api/command", strings.NewReader(`{"action":"GetServer","in":{"code":1}}`))
+	serverReq := httptest.NewRequest(http.MethodPost, "/api/connect/command", strings.NewReader(`{"action":"GetServer","in":{"code":1}}`))
 	serverReq.Header.Set("Content-Type", "application/json")
 	serverResp := httptest.NewRecorder()
 	HTTPHandle.ServeHTTP(serverResp, serverReq)
 	if serverResp.Code != http.StatusOK {
 		t.Fatalf("GetServer status = %d, want 200; body = %s", serverResp.Code, serverResp.Body.String())
 	}
-	var serverResult struct {
-		Action string                  `json:"action"`
-		Out    model.MsgGetServerReply `json:"out"`
+	var rawServerResult struct {
+		Action string `json:"action"`
+		Out    struct {
+			Server map[string]any `json:"server"`
+		} `json:"out"`
 	}
-	if err := json.Unmarshal(serverResp.Body.Bytes(), &serverResult); err != nil {
+	if err := json.Unmarshal(serverResp.Body.Bytes(), &rawServerResult); err != nil {
 		t.Fatal(err)
 	}
-	wantCfg := model.ServerConfig{Code: 1, Name: "Test 1", Host: "127.0.0.1", Port: 56901}
-	if serverResult.Action != "GetServer" || serverResult.Out.Server != wantCfg {
-		t.Fatalf("unexpected GetServer response: %+v, want %+v", serverResult, wantCfg)
+	if rawServerResult.Action != "GetServer" || len(rawServerResult.Out.Server) != 3 ||
+		rawServerResult.Out.Server["code"] != float64(1) ||
+		rawServerResult.Out.Server["name"] != "Test 1" ||
+		rawServerResult.Out.Server["url"] != "http://localhost:8082" {
+		t.Fatalf("unexpected GetServer response: %s", serverResp.Body.String())
 	}
 
 	// GetServer for hidden server returns 404
-	hiddenReq := httptest.NewRequest(http.MethodPost, "/api/command", strings.NewReader(`{"action":"GetServer","in":{"code":2}}`))
+	hiddenReq := httptest.NewRequest(http.MethodPost, "/api/connect/command", strings.NewReader(`{"action":"GetServer","in":{"code":2}}`))
 	hiddenReq.Header.Set("Content-Type", "application/json")
 	hiddenResp := httptest.NewRecorder()
 	HTTPHandle.ServeHTTP(hiddenResp, hiddenReq)
@@ -107,11 +112,13 @@ func TestHTTPCommandResponses(t *testing.T) {
 	}
 }
 
-func registrationWithVisible(code int, percent byte, type_ byte, name string, port int, visible byte) []byte {
+func registrationWithVisible(code int, percent byte, type_ byte, name, rawURL string, port int, visible byte) []byte {
 	buf := []byte{0x01, 0x00, byte(code), byte(code >> 8), percent, type_}
 	var ip [16]byte
 	copy(ip[:], "127.0.0.1")
 	buf = append(buf, ip[:]...)
 	buf = append(buf, byte(port), byte(port>>8), visible, byte(len(name)))
-	return append(buf, name...)
+	buf = append(buf, name...)
+	buf = append(buf, byte(len(rawURL)))
+	return append(buf, rawURL...)
 }

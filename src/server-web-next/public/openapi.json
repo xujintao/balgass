@@ -103,6 +103,23 @@
         }
       }
     },
+    "/game/servers/{code}": {
+      "get": {
+        "summary": "Get WebSocket endpoint for an online game server",
+        "operationId": "get_game_server",
+        "security": [],
+        "parameters": [
+          { "name": "code", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 0, "maximum": 65535 } }
+        ],
+        "responses": {
+          "200": { "description": "Online game server connection info", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "$ref": "#/components/schemas/GameServerConnection" } } } } } },
+          "400": { "description": "INVALID_INPUT" },
+          "404": { "description": "GAME_SERVER_NOT_FOUND" },
+          "502": { "description": "GAME_SERVERS_UNAVAILABLE" },
+          "503": { "description": "GAME_SERVERS_UNAVAILABLE" }
+        }
+      }
+    },
     "/game/accounts": {
       "get": {
         "summary": "List the authenticated player's game accounts",
@@ -2625,6 +2642,15 @@
           "name": { "type": "string" },
           "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
           "nonPvp": { "type": "boolean" }
+        }
+      },
+      "GameServerConnection": {
+        "type": "object",
+        "required": ["code", "name", "wsUrl"],
+        "properties": {
+          "code": { "type": "integer", "minimum": 0, "maximum": 65535 },
+          "name": { "type": "string" },
+          "wsUrl": { "type": "string", "format": "uri" }
         }
       },
       "RegistrationVerify": {

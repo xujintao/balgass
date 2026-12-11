@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from './errors';
+import { getDefaultGameServerEndpoint } from './game-servers';
 import type { context } from './session';
 
 type UserContext = Awaited<ReturnType<typeof context>>;
@@ -11,20 +12,21 @@ const accountInput = z.object({
 const character = z.object({ name: z.string(), level: z.number(), master_level: z.number() });
 const account = z.object({ name: z.string(), user_email: z.string(), characters: z.array(character).nullable() });
 
-function endpoint() {
-  const value = process.env.GAME_API_URL;
-  if (!value) throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务未配置。');
-  let url: URL;
-  try { url = new URL(value); } catch { throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务配置无效。'); }
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if (url.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && url.protocol === 'http:' && local))
-    throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务配置无效。');
-  return url;
+async function endpoint() {
+  try {
+    const server = await getDefaultGameServerEndpoint();
+    return new URL(`${server.url}/api/game/command`);
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw new ApiError(error.status, 'GAME_UNAVAILABLE', '游戏账号服务暂不可用。');
+    }
+    throw new ApiError(502, 'GAME_UNAVAILABLE', '游戏账号服务暂不可用。');
+  }
 }
 
 function gameBasicAuthorization(url: URL) {
-  const user = process.env.GAME_BASIC_AUTH_USER;
-  const password = process.env.GAME_BASIC_AUTH_PASSWORD;
+  const user = process.env.CADDY_BASIC_AUTH_USER;
+  const password = process.env.CADDY_BASIC_AUTH_PASSWORD;
   if (!user || !password) {
     if (url.protocol === 'https:')
       throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务未配置。');
@@ -40,7 +42,7 @@ function email(ctx: UserContext) {
 }
 
 async function gameRequest(action: 'GetAccountList' | 'CreateAccount', input: Record<string, string>) {
-  const url = endpoint();
+  const url = await endpoint();
   const authorization = gameBasicAuthorization(url);
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (authorization) headers.Authorization = authorization;

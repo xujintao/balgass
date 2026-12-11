@@ -31,6 +31,7 @@ type MsgServerRegister struct {
 	Type_   int
 	Host    string
 	Port    int
+	URL     string
 	Visible bool
 	Name    string
 }
@@ -38,7 +39,8 @@ type MsgServerRegister struct {
 func (msg *MsgServerRegister) Marshal() ([]byte, error) {
 	if msg.Code < 0 || msg.Code > 65535 || msg.Percent < 0 || msg.Percent > 100 || msg.Type_ < 0 || msg.Type_ > 255 ||
 		!utils.ValidAddress(msg.Host) || msg.Port < 1 || msg.Port > 65535 ||
-		len(msg.Name) == 0 || len(msg.Name) > 64 || strings.TrimSpace(msg.Name) == "" || !utf8.ValidString(msg.Name) {
+		len(msg.Name) == 0 || len(msg.Name) > 64 || strings.TrimSpace(msg.Name) == "" || !utf8.ValidString(msg.Name) ||
+		!utils.ValidHTTPURL(msg.URL) {
 		return nil, fmt.Errorf("invalid server registration")
 	}
 	var bw bytes.Buffer
@@ -74,6 +76,8 @@ func (msg *MsgServerRegister) Marshal() ([]byte, error) {
 	}
 	bw.WriteByte(byte(len(msg.Name)))
 	bw.WriteString(msg.Name)
+	bw.WriteByte(byte(len(msg.URL)))
+	bw.WriteString(msg.URL)
 
 	return bw.Bytes(), nil
 }
