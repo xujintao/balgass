@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
-	"text/template"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -37,151 +36,17 @@ func (h *httpHandle) init() {
 	for _, cmd := range commands {
 		h.commands[cmd.Action] = cmd
 	}
-	h.GET("/", h.handleHome)
 	h.GET("/api/game", h.handleGame)
+	h.GET("/api/game/map", h.handleGameMap)
 	h.POST("/api/game/command", h.handleCommand, h.handleErr)
-}
-
-func (h *httpHandle) setErr(c *gin.Context, service int, err error) {
-	defer c.Next()
-	err = MakeError(service, err)
-	c.Set("err", err)
-	c.Set("path", c.FullPath())
-}
-
-func (h *httpHandle) handleErr(c *gin.Context) {
-	defer c.Next()
-	err, ok := c.Get("err")
-	if ok {
-		ce := err.(*ConfigError)
-		path, _ := c.Get("path")
-		slog.Error("http", "path", path.(string), "description", ce.Description, "err", ce.Error())
-		c.JSON(ce.Code, gin.H{
-			"message": ce.Description,
-		})
-	}
-}
-
-func (h *httpHandle) handleHome(c *gin.Context) {
-	var homeTemplate = template.Must(template.New("").Parse(`
-	<!DOCTYPE html>
-	<html lang="en">
-	  <head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Document</title>
-		<script>
-		  window.addEventListener("load", () => {
-			var input = document.getElementById("input");
-			var canvas = document.getElementById("canvas");
-			var ctx = canvas.getContext("2d");
-			ctx.transform(1, 0, 0, -1, 0, canvas.height);
-			ctx.strokeRect(0, 0, 512, 512);
-			var bg;
-			var drawPoint = (x, y, size) => {
-			  ctx.fillRect(x * 2, y * 2, size, size);
-			};
-			var print = function (message) {
-			  var d = document.createElement("div");
-			  d.textContent = message;
-			  output.appendChild(d);
-			  output.scroll(0, output.scrollHeight);
-			};
-			ws = new WebSocket("{{.}}");
-			ws.onopen = () => {
-			  print("websocket open");
-			  ws.send(
-				JSON.stringify({
-				  action: "SubscribeMap",
-				  in: { number: 0 },
-				})
-			  );
-			};
-			ws.onclose = () => {
-			  print("websocket close");
-			  ws = null;
-			};
-			ws.onmessage = (e) => {
-			  var resp = JSON.parse(e.data);
-			  var out = resp.out;
-			  if (out.err) {
-				print(out.err);
-				return;
-			  }
-			  switch (resp.action) {
-				case "HandleErrorReply":
-				  break;
-				case "SubscribeMapReply":
-				  if (out.name == "map") {
-					bg = out.data;
-				  }
-				  if (out.name == "object") {
-					ctx.clearRect(0, 0, 512, 512);
-					ctx.fillStyle = "black";
-					bg?.map((p) => {
-					  drawPoint(p.x, p.y, 2);
-					});
-					ctx.fillStyle = "red";
-					out.data.monsters?.map((p) => {
-					  drawPoint(p.x, p.y, 4);
-					});
-					ctx.fillStyle = "green";
-					out.data.npcs?.map((p) => {
-					  drawPoint(p.x, p.y, 4);
-					});
-					ctx.fillStyle = "blue";
-					out.data.players?.map((p) => {
-					  drawPoint(p.x, p.y, 4);
-					});
-				  }
-				  break;
-				default:
-				  print("unknown [action]" + resp.action);
-			  }
-			};
-			ws.onerror = (e) => {
-			  print("err:" + e.data);
-			};
-			document.getElementById("send").onclick = (e) => {
-			  if (!ws) {
-				return false;
-			  }
-			  const number = parseInt(input.value, 10);
-			  ws.send(
-				JSON.stringify({
-				  action: "SubscribeMap",
-				  in: {
-					number,
-				  },
-				})
-			  );
-			  return false;
-			};
-		  });
-		</script>
-	  </head>
-	
-	  <body>
-		<canvas id="canvas" width="512" height="512"></canvas>
-		<table>
-		  <tr>
-			<td valign="top" width="50%">
-			  <input id="input" type="text" value="0" />
-			  <button id="send">Send</button>
-			</td>
-			<td valign="top" width="50%">
-			  <div id="output" style="max-height: 20vh; overflow-y: scroll"></div>
-			</td>
-		  </tr>
-		</table>
-	  </body>
-	</html>
-	`))
-	homeTemplate.Execute(c.Writer, "ws://"+c.Request.Host+"/api/game")
 }
 
 func (h *httpHandle) handleGame(c *gin.Context) {
 	handleGame(c.Writer, c.Request)
+}
+
+func (h *httpHandle) handleGameMap(c *gin.Context) {
+	handleGameMap(c.Writer, c.Request)
 }
 
 func (h *httpHandle) handleCommand(c *gin.Context) {
@@ -223,6 +88,26 @@ func (h *httpHandle) handleCommand(c *gin.Context) {
 		"action": req.Action,
 		"out":    out,
 	})
+}
+
+func (h *httpHandle) setErr(c *gin.Context, service int, err error) {
+	defer c.Next()
+	err = MakeError(service, err)
+	c.Set("err", err)
+	c.Set("path", c.FullPath())
+}
+
+func (h *httpHandle) handleErr(c *gin.Context) {
+	defer c.Next()
+	err, ok := c.Get("err")
+	if ok {
+		ce := err.(*ConfigError)
+		path, _ := c.Get("path")
+		slog.Error("http", "path", path.(string), "description", ce.Description, "err", ce.Error())
+		c.JSON(ce.Code, gin.H{
+			"message": ce.Description,
+		})
+	}
 }
 
 type command struct {

@@ -33,7 +33,7 @@ export default async function RootLayout({
                 <Image src="/icon.svg" alt="r2f2" width={34} height={34} priority />
               </Link>
               <nav className="site-nav" aria-label={t.primaryNavigation}>
-                <NavLink href="/game">{t.gameMap}</NavLink>
+                <NavLink href="/map">{t.gameMap}</NavLink>
                 <NavLink href="/items">{itemDictionaries[locale].items}</NavLink>
                 <AdminNavLink />
               </nav>

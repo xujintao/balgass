@@ -2,72 +2,240 @@ package handle
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/xujintao/balgass/src/server-game/game"
 	"github.com/xujintao/balgass/src/server-game/game/model"
 )
 
-type testWSConn struct {
+type testMapWSConn struct {
 	t      *testing.T
 	cancel context.CancelFunc
 }
 
-func (c *testWSConn) Addr() string {
-	return "testWSConn"
+func (c *testMapWSConn) Addr() string {
+	return "testMapWSConn"
 }
 
-func (c *testWSConn) Write(msg any) error {
+func (c *testMapWSConn) Write(msg any) error {
 	reply, err := WSHandle.marshal(msg)
 	if err != nil {
-		c.t.Errorf("marshal failed [err]%v\n", err)
+		c.t.Errorf("WSHandle.marshal failed [err]%v\n", err)
 		return err
 	}
-	if reply["action"] == testData[len(testData)-1].out.action {
+	if reply["action"] == "SubscribeMapReply" {
 		c.cancel()
 	}
 	return nil
 }
 
-func (c *testWSConn) Close() error {
+func (c *testMapWSConn) Close() error {
 	return nil
 }
 
-type testItem struct {
-	in  wsIn
-	out wsOut
+type testPlayerWSConn struct {
+	t      *testing.T
+	events chan map[string]any
 }
 
-var testData = [...]testItem{
-	{
-		wsIn{"SubscribeMap", &model.MsgSubscribeMap{Name: "Lorencia"}},
-		wsOut{"SubscribeMapReply", &model.MsgSubscribeMapReply{}},
-	},
+func (c *testPlayerWSConn) Addr() string {
+	return "testPlayerWSConn"
+}
+
+func (c *testPlayerWSConn) Write(msg any) error {
+	reply, err := WSHandle.marshal(msg)
+	if err != nil {
+		c.t.Errorf("WSHandle.marshal failed [err]%v\n", err)
+		return err
+	}
+	raw, err := json.Marshal(reply)
+	if err != nil {
+		c.t.Errorf("json.Marshal failed [err]%v\n", err)
+		return err
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		c.t.Errorf("json.Unmarshal failed [err]%v\n", err)
+		return err
+	}
+	c.events <- decoded
+	return nil
+}
+
+func (c *testPlayerWSConn) Close() error {
+	return nil
+}
+
+func waitWSEvent(t *testing.T, events <-chan map[string]any, wantAction string) map[string]any {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case evt := <-events:
+			if evt["action"] == wantAction {
+				return evt
+			}
+		case <-deadline:
+			t.Fatalf("timed out waiting for websocket action %q", wantAction)
+		}
+	}
+}
+
+func TestWSMarshalJSONFields(t *testing.T) {
+	cases := []struct {
+		name     string
+		msg      any
+		action   string
+		wantKeys []string
+	}{
+		{
+			name:     "ConnectReply",
+			msg:      &model.MsgConnectReply{Result: 1, ID: 100, Version: "1.04.44"},
+			action:   "ConnectReply",
+			wantKeys: []string{"result", "id", "version"},
+		},
+		{
+			name:     "LoginReply",
+			msg:      &model.MsgLoginReply{Result: 1},
+			action:   "LoginReply",
+			wantKeys: []string{"result"},
+		},
+		{
+			name:     "EnableCharacterClassReply",
+			msg:      &model.MsgEnableCharacterClassReply{Class: 0xFF},
+			action:   "EnableCharacterClassReply",
+			wantKeys: []string{"class"},
+		},
+		{
+			name:     "ResetCharacterReply",
+			msg:      &model.MsgResetCharacterReply{Reset: "012345678901234567"},
+			action:   "ResetCharacterReply",
+			wantKeys: []string{"reset"},
+		},
+		{
+			name: "GetCharacterListReply",
+			msg: &model.MsgGetCharacterListReply{
+				EnableCharacterClass: 0xFF,
+				WarehouseExpansion:   1,
+				CharacterList: []*model.MsgCharacter{
+					{Index: 0, Name: "Hero", Level: 10, Class: 1},
+				},
+			},
+			action:   "GetCharacterListReply",
+			wantKeys: []string{"enable_character_class", "move_cnt", "count", "warehouse_expansion", "character_list"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reply, err := WSHandle.marshal(tc.msg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if reply["action"] != tc.action {
+				t.Fatalf("action = %v, want %q", reply["action"], tc.action)
+			}
+			raw, err := json.Marshal(reply["out"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out map[string]any
+			if err := json.Unmarshal(raw, &out); err != nil {
+				t.Fatal(err)
+			}
+			for _, k := range tc.wantKeys {
+				if _, ok := out[k]; !ok {
+					t.Fatalf("missing key %q in %s", k, string(raw))
+				}
+			}
+		})
+	}
 }
 
 func TestWSHandle(t *testing.T) {
 	game.Game.Start()
 	defer game.Game.Close()
 	ctx, cancel := context.WithCancel(context.Background())
-	conn := testWSConn{t: t, cancel: cancel}
+	conn := testMapWSConn{t: t, cancel: cancel}
 	id, err := game.Game.UserConn(&conn)
 	if err != nil {
 		conn.Close()
-		t.Error(err)
-		return
+		t.Fatal(err)
 	}
 	defer game.Game.UserCloseConn(id)
-
-	for _, item := range testData {
-		in := item.in
-		action := in.action
-		data, err := json.Marshal(in.msg)
-		if err != nil {
-			t.Error(err)
-			break
-		}
-		WSHandle.Handle(id, action, data)
-	}
+	game.Game.UserAction(id, "SubscribeMap", &model.MsgSubscribeMap{Name: "Lorencia"})
 	<-ctx.Done()
+}
+
+func TestWSPlayerLoginAndCharacterList(t *testing.T) {
+	game.Game.Start()
+	defer game.Game.Close()
+
+	var suffix [3]byte
+	if _, err := rand.Read(suffix[:]); err != nil {
+		t.Fatal(err)
+	}
+	accountName := fmt.Sprintf("w%x", suffix)
+	account := &model.Account{
+		Name:      accountName,
+		Password:  "secret",
+		UserEmail: accountName + "@example.invalid",
+	}
+	if err := model.DB.CreateAccount(account); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := model.DB.Where("name = ?", accountName).Delete(&model.Account{}).Error; err != nil {
+			t.Errorf("delete test account: %v", err)
+		}
+	})
+
+	conn := &testPlayerWSConn{t: t, events: make(chan map[string]any, 16)}
+	id, err := game.Game.PlayerConn(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer game.Game.PlayerCloseConn(id)
+
+	connectEvt := waitWSEvent(t, conn.events, "ConnectReply")
+	connectOut := connectEvt["out"].(map[string]any)
+	if connectOut["result"] != float64(1) {
+		t.Fatalf("ConnectReply = %v", connectOut)
+	}
+
+	if err := WSHandle.Handle(id, "UnknownAction", []byte("{}")); err == nil {
+		t.Fatal("expected error for unknown action")
+	}
+
+	// Wrong password
+	wrongLogin, _ := json.Marshal(map[string]any{"account": accountName, "password": "bad"})
+	if err := WSHandle.Handle(id, "Login", wrongLogin); err != nil {
+		t.Fatal(err)
+	}
+	loginFail := waitWSEvent(t, conn.events, "LoginReply")
+	if loginFail["out"].(map[string]any)["result"] != float64(0) {
+		t.Fatalf("wrong password LoginReply = %v, want result=0", loginFail)
+	}
+
+	// Correct password on same connection
+	okLogin, _ := json.Marshal(map[string]any{"account": accountName, "password": "secret"})
+	if err := WSHandle.Handle(id, "Login", okLogin); err != nil {
+		t.Fatal(err)
+	}
+	loginOK := waitWSEvent(t, conn.events, "LoginReply")
+	if loginOK["out"].(map[string]any)["result"] != float64(1) {
+		t.Fatalf("valid LoginReply = %v, want result=1", loginOK)
+	}
+
+	// Fetch character list after login
+	if err := WSHandle.Handle(id, "GetCharacterList", []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	listEvt := waitWSEvent(t, conn.events, "GetCharacterListReply")
+	if _, ok := listEvt["out"].(map[string]any)["character_list"]; !ok {
+		t.Fatalf("GetCharacterListReply missing character_list: %v", listEvt)
+	}
 }

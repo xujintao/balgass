@@ -1560,7 +1560,7 @@ func (msg *MsgMoveReply) Marshal() ([]byte, error) {
 }
 
 type MsgEnableCharacterClassReply struct {
-	Class int
+	Class int `json:"class"`
 }
 
 func (msg *MsgEnableCharacterClassReply) Marshal() ([]byte, error) {
@@ -1649,9 +1649,9 @@ func (msg *MsgAttackSpeedReply) Marshal() ([]byte, error) {
 type MsgConnectReply struct {
 	// 1: success
 	// others: failed
-	Result  int
-	ID      int
-	Version string
+	Result  int    `json:"result"`
+	ID      int    `json:"id"`
+	Version string `json:"version"`
 }
 
 func (msg *MsgConnectReply) Marshal() ([]byte, error) {
@@ -1680,12 +1680,12 @@ func (msg *MsgConnectReply) Marshal() ([]byte, error) {
 // 4d374234564d34433569384243343962
 // 40000000
 type MsgLogin struct {
-	Account   string
-	Password  string
-	HWID      string
-	TickCount int
-	Version   string
-	Serial    string
+	Account   string `json:"account"`
+	Password  string `json:"password"`
+	HWID      string `json:"hwid"`
+	TickCount int    `json:"tick_count"`
+	Version   string `json:"version"`
+	Serial    string `json:"serial"`
 }
 
 func (msg *MsgLogin) Unmarshal(buf []byte) error {
@@ -1749,7 +1749,7 @@ type MsgLoginReply struct {
 	// 13: 这个IP的储值点数不足
 	// 17: 是15岁以上能够使用的服务器
 	// 64: non-vip 未购买收费服务器入场券而无法进入
-	Result int
+	Result int `json:"result"`
 }
 
 func (msg *MsgLoginReply) Marshal() ([]byte, error) {
@@ -1815,16 +1815,16 @@ func (msg *MsgHack) Unmarshal(buf []byte) error {
 }
 
 type MsgCharacter struct {
-	Index    int
-	Name     string
-	Level    int
-	CtlCode  int
-	Class    int
-	ChangeUp int
+	Index    int    `json:"index"`
+	Name     string `json:"name"`
+	Level    int    `json:"level"`
+	CtlCode  int    `json:"ctl_code"`
+	Class    int    `json:"class"`
+	ChangeUp int    `json:"change_up"`
 	// CharSet     [18]byte
-	Inventory   [9]*item.Item
-	GuildStatus int
-	PKLevel     int
+	Inventory   [9]*item.Item `json:"inventory"`
+	GuildStatus int           `json:"guild_status"`
+	PKLevel     int           `json:"pk_level"`
 }
 
 func MakeCharacterFrame(Class, ChangeUp int, Inventory [9]*item.Item) [18]byte {
@@ -2017,11 +2017,11 @@ func MakeCharacterFrame(Class, ChangeUp int, Inventory [9]*item.Item) [18]byte {
 }
 
 type MsgGetCharacterListReply struct {
-	EnableCharacterClass int
-	MoveCnt              int
-	Count                int
-	WarehouseExpansion   int
-	CharacterList        []*MsgCharacter
+	EnableCharacterClass int             `json:"enable_character_class"`
+	MoveCnt              int             `json:"move_cnt"`
+	Count                int             `json:"count"`
+	WarehouseExpansion   int             `json:"warehouse_expansion"`
+	CharacterList        []*MsgCharacter `json:"character_list"`
 }
 
 func (msg *MsgGetCharacterListReply) Marshal() ([]byte, error) {
@@ -2754,7 +2754,7 @@ func (msg *MsgAttackEffectReply) Marshal() ([]byte, error) {
 }
 
 type MsgResetCharacterReply struct {
-	Reset string
+	Reset string `json:"reset"`
 }
 
 func (msg *MsgResetCharacterReply) Marshal() ([]byte, error) {
@@ -2777,9 +2777,9 @@ func (msg *MsgResetGameReply) Marshal() ([]byte, error) {
 }
 
 type MsgKeepLive struct {
-	TickCount   int
-	AttackSpeed int
-	MagicSpeed  int
+	TickCount   int `json:"tick_count"`
+	AttackSpeed int `json:"attack_speed"`
+	MagicSpeed  int `json:"magic_speed"`
 }
 
 func (msg *MsgKeepLive) Unmarshal(buf []byte) error {

@@ -23,7 +23,7 @@ export default async function Home() {
         <h1>{t.homeTitle}</h1>
         <p>{t.homeText}</p>
         <div className="hero-actions">
-          <Link className="button-link" href="/game">{t.homeCtaMap}</Link>
+          <Link className="button-link" href="/map">{t.homeCtaMap}</Link>
           <Link className="button-link button-secondary" href="/items">{t.homeCtaItems}</Link>
         </div>
       </section>

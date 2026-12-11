@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useDictionary } from '@/components/locale-provider';
-import styles from '@/app/game/game.module.css';
+import styles from '@/app/map/map.module.css';
 
 type Point = { x: number; y: number };
 type Objects = { players: Point[]; monsters: Point[]; npcs: Point[]; stands: Point[] };

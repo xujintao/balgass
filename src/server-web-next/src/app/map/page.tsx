@@ -4,14 +4,14 @@ import { GameMapViewer } from '@/components/game-map-viewer';
 import { getGameMapNames } from '@/lib/game-config';
 import { getDefaultGameServerEndpoint } from '@/lib/game-servers';
 import { siteDictionary } from '@/lib/i18n-server';
-import styles from './game.module.css';
+import styles from './map.module.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await siteDictionary();
   return { title: t.gameMap };
 }
 
-export default async function GamePage() {
+export default async function MapPage() {
   await connection();
   const t = await siteDictionary();
   let maps: string[];
@@ -30,7 +30,7 @@ export default async function GamePage() {
 
   let websocketUrl: string | null = null;
   try {
-    websocketUrl = (await getDefaultGameServerEndpoint()).wsUrl;
+    websocketUrl = `${(await getDefaultGameServerEndpoint()).wsUrl}/map`;
   } catch (error) {
     console.error('Unable to configure game WebSocket:', error);
   }

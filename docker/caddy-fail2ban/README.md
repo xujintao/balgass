@@ -62,7 +62,7 @@ No Docker network change is needed.
    credentials and succeeds with the configured Basic Auth credentials. Check
    `POST https://game.r2f2.com/api/connect/command` with `{"action":"GetServerList","in":{}}`
    succeeds without credentials and returns the visible online servers. Check
-   a browser WebSocket at `wss://game.r2f2.com/s1/api/game`. The game service no
+   a browser WebSocket at `wss://game.r2f2.com/s1/api/game/map`. The game service no
    longer authenticates direct `/api/game/command` requests; containers on the same
    Docker bridge can bypass Caddy and execute commands.
 4. Check `/grafana/` returns 404 and `/pgadmin/` loads its login page.

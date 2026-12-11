@@ -129,7 +129,7 @@ test('公开首页、账号导航与页面标题', async ({ page }) => {
     .toHaveAttribute('src', '/icon.svg');
   await expect(
     page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '实时地图' }),
-  ).toHaveAttribute('href', '/game');
+  ).toHaveAttribute('href', '/map');
   await expect(page.locator('.header-actions').getByRole('link', { name: '实时地图' })).toHaveCount(0);
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
     'href',

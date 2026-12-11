@@ -17,6 +17,10 @@
 			reverse_proxy host.docker.internal:{args[1]}
 		}
 
+		handle /api/game/map {
+			reverse_proxy host.docker.internal:{args[1]}
+		}
+
 		handle {
 			respond 404
 		}

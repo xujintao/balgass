@@ -13,6 +13,8 @@ import (
 	"github.com/xujintao/balgass/src/server-game/game/model"
 )
 
+const wsMaxMessageBytes = 64 * 1024
+
 func init() {
 	WSHandle.init()
 }
@@ -23,54 +25,88 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
+type wsRequest struct {
+	Action string          `json:"action"`
+	In     json.RawMessage `json:"in"`
+}
+
+func clientAddr(r *http.Request) string {
+	if realIP := r.Header.Get("X-Real-IP"); realIP != "" {
+		return realIP
+	}
+	return r.RemoteAddr
+}
+
 func handleGame(w http.ResponseWriter, r *http.Request) {
 	c, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		slog.Error("upgrader.Upgrade", "err", err)
 		return
 	}
-	addr := r.RemoteAddr
-	if realIP := r.Header.Get("X-Real-IP"); realIP != "" {
-		addr = realIP
-	}
-	id, err := WSHandle.OnConn(c, addr)
+	c.SetReadLimit(wsMaxMessageBytes)
+	addr := clientAddr(r)
+	conn := &wsConn{Conn: c, addr: addr}
+	id, err := WSHandle.OnConn(conn)
 	if err != nil {
 		c.Close()
 		return
 	}
 	defer WSHandle.OnClose(id)
 	for {
-		var req map[string]any
-		err := c.ReadJSON(&req)
-		if err != nil {
+		var req wsRequest
+		if err := c.ReadJSON(&req); err != nil {
 			slog.Error("conn.ReadJSON", "err", err, "addr", addr)
 			return
 		}
-		actionField, ok := req["action"]
-		if !ok {
-			s := "websocket request has no action field"
-			slog.Error(s, "addr", addr)
+		if req.Action == "" {
+			slog.Error("websocket request has no action field", "addr", addr)
 			continue
 		}
-		action, ok := actionField.(string)
-		if !ok {
-			s := "websocket request action field is not a string"
-			slog.Error(s, "addr", addr)
+		data := req.In
+		if len(data) == 0 {
+			data = []byte("{}")
+		}
+		if err := WSHandle.Handle(id, req.Action, data); err != nil {
+			slog.Error("WSHandle.Handle", "err", err, "action", req.Action, "addr", addr)
+		}
+	}
+}
+
+func handleGameMap(w http.ResponseWriter, r *http.Request) {
+	c, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		slog.Error("upgrader.Upgrade", "err", err)
+		return
+	}
+	c.SetReadLimit(wsMaxMessageBytes)
+	addr := clientAddr(r)
+	conn := &wsConn{Conn: c, addr: addr}
+	id, err := game.Game.UserConn(conn)
+	if err != nil {
+		c.Close()
+		return
+	}
+	defer game.Game.UserCloseConn(id)
+	for {
+		var req wsRequest
+		if err := c.ReadJSON(&req); err != nil {
+			slog.Error("map conn.ReadJSON", "err", err, "addr", addr)
+			return
+		}
+		if req.Action != "SubscribeMap" {
+			slog.Error("invalid map websocket request", "action", req.Action, "addr", addr)
 			continue
 		}
-		inField, ok := req["in"]
-		if !ok {
-			s := fmt.Sprintf("websocket request [action]%s has no in field", action)
-			slog.Error(s, "addr", addr)
+		data := req.In
+		if len(data) == 0 {
+			data = []byte("{}")
+		}
+		var msg model.MsgSubscribeMap
+		if err := json.Unmarshal(data, &msg); err != nil {
+			slog.Error("map json.Unmarshal", "err", err, "addr", addr)
 			continue
 		}
-		data, err := json.Marshal(inField)
-		if err != nil {
-			s := fmt.Sprintf("websocket request [action]%s in field is not a valid json", action)
-			slog.Error(s, "err", err, "addr", addr)
-			continue
-		}
-		WSHandle.Handle(id, action, data)
+		game.Game.UserAction(id, req.Action, &msg)
 	}
 }
 
@@ -83,12 +119,12 @@ type wsHandle struct {
 
 func (h *wsHandle) init() {
 	// ingress
-	h.wsIns = make(map[string]*wsIn)
+	h.wsIns = make(map[string]*wsIn, len(wsIns))
 	for _, v := range wsIns {
 		h.wsIns[v.action] = v
 	}
 	// egress
-	h.wsOuts = make(map[any]*wsOut)
+	h.wsOuts = make(map[any]*wsOut, len(wsOuts))
 	for _, v := range wsOuts {
 		t := reflect.TypeOf(v.msg)
 		if t.Kind() != reflect.Ptr {
@@ -99,51 +135,47 @@ func (h *wsHandle) init() {
 	}
 }
 
-type wsconn struct {
+type wsConn struct {
 	*websocket.Conn
 	addr string
 }
 
-func (c *wsconn) Addr() string {
+func (c *wsConn) Addr() string {
 	return c.addr
 }
 
-func (c *wsconn) Write(msg any) error {
+func (c *wsConn) Write(msg any) error {
 	reply, err := WSHandle.marshal(msg)
 	if err != nil {
-		slog.Error("(*wsconn).Write WSHandle.marshal", "err", err)
+		slog.Error("(*wsConn).Write WSHandle.marshal", "err", err)
 		return err
 	}
-	err = c.WriteJSON(reply)
-	if err != nil {
-		slog.Error("(*wsconn).Write c.WriteJSON", "err", err)
+	if err := c.WriteJSON(reply); err != nil {
+		slog.Error("(*wsConn).Write c.WriteJSON", "err", err)
 		return err
 	}
 	return nil
 }
 
-func (h *wsHandle) OnConn(c *websocket.Conn, addr string) (int, error) {
-	conn := wsconn{Conn: c, addr: addr}
-	return game.Game.UserConn(&conn)
+func (h *wsHandle) OnConn(conn *wsConn) (int, error) {
+	return game.Game.PlayerConn(conn)
 }
 
 func (h *wsHandle) OnClose(id int) {
-	game.Game.UserCloseConn(id)
+	game.Game.PlayerCloseConn(id)
 }
 
-func (h *wsHandle) Handle(id int, action string, data []byte) {
-	var api *wsIn
-	var ok bool
-	if api, ok = h.wsIns[action]; !ok {
-		slog.Error("invalid websocket request", "action", action)
-		return
+func (h *wsHandle) Handle(id int, action string, data []byte) error {
+	api, ok := h.wsIns[action]
+	if !ok {
+		return fmt.Errorf("invalid websocket action: %s", action)
 	}
 	msg := reflect.New(reflect.TypeOf(api.msg).Elem()).Interface()
 	if err := json.Unmarshal(data, msg); err != nil {
-		slog.Error("json.Unmarshal", "err", err, "action", action)
-		return
+		return fmt.Errorf("invalid %s payload: %w", action, err)
 	}
-	game.Game.UserAction(id, api.action, msg)
+	game.Game.PlayerActionAuth(id, api.action, msg, api.policy)
+	return nil
 }
 
 func (h *wsHandle) marshal(msg any) (map[string]any, error) {
@@ -151,31 +183,37 @@ func (h *wsHandle) marshal(msg any) (map[string]any, error) {
 	t := v.Type()
 	api, ok := h.wsOuts[t]
 	if !ok {
-		err := fmt.Errorf("%s has not yet be registered to wsOuts table", t.String())
-		return nil, err
+		return nil, fmt.Errorf("%s has not yet been registered to wsOuts table", t.String())
 	}
-	reply := map[string]any{
+	return map[string]any{
 		"action": api.action,
 		"out":    msg,
-	}
-	return reply, nil
+	}, nil
 }
 
 type wsIn struct {
+	policy game.PlayerActionPolicy
 	action string
 	msg    any
 }
+
 type wsOut struct {
 	action string
 	msg    any
 }
 
 var wsIns = [...]*wsIn{
-	{"SubscribeMap", (*model.MsgSubscribeMap)(nil)},
-	// {"SubscribePlayer", nil},
+	{game.ConnPhase, "KeepLive", (*model.MsgKeepLive)(nil)},
+	{game.SignPhase, "Login", (*model.MsgLogin)(nil)},
+	{game.AcctPhase, "GetCharacterList", (*model.MsgEmpty)(nil)},
 }
 
 var wsOuts = [...]*wsOut{
 	{"HandleErrorReply", (*model.MsgHandleErrorReply)(nil)},
 	{"SubscribeMapReply", (*model.MsgSubscribeMapReply)(nil)},
+	{"ConnectReply", (*model.MsgConnectReply)(nil)},
+	{"LoginReply", (*model.MsgLoginReply)(nil)},
+	{"EnableCharacterClassReply", (*model.MsgEnableCharacterClassReply)(nil)},
+	{"ResetCharacterReply", (*model.MsgResetCharacterReply)(nil)},
+	{"GetCharacterListReply", (*model.MsgGetCharacterListReply)(nil)},
 }
