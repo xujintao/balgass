@@ -1,14 +1,42 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const clusterMock = vi.hoisted(() => ({
+  getDefaultGameCluster: vi.fn(),
+}));
+vi.mock('../../src/lib/game-clusters', () => ({
+  getDefaultGameCluster: clusterMock.getDefaultGameCluster,
+}));
+
 import { getDefaultGameServerEndpoint, getGameServer, listGameServers } from '../../src/lib/game-servers';
 
+function setConnectUrl(connectApiUrl: string | null) {
+  if (!connectApiUrl) {
+    clusterMock.getDefaultGameCluster.mockResolvedValue(null);
+    return;
+  }
+  clusterMock.getDefaultGameCluster.mockResolvedValue({
+    id: 'cluster-1',
+    name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' },
+    domain: 'game.r2f2.com',
+    caddyUser: null,
+    caddyPassword: null,
+    isDefault: true,
+    endpoints: {
+      isLocal: connectApiUrl.startsWith('http://localhost'),
+      gameConfigUrl: 'https://game.r2f2.com/config/',
+      connectApiUrl,
+    },
+  });
+}
+
 afterEach(() => {
-  vi.unstubAllEnvs();
+  clusterMock.getDefaultGameCluster.mockReset();
   vi.unstubAllGlobals();
 });
 
 describe('game server list service', () => {
   it('queries connect server and maps server states', async () => {
-    vi.stubEnv('CONNECT_API_URL', 'https://game.r2f2.com/api/connect/command');
+    setConnectUrl('https://game.r2f2.com/api/connect/command');
     const fetcher = vi.fn().mockResolvedValue(
       Response.json({
         action: 'GetServerList',
@@ -36,7 +64,7 @@ describe('game server list service', () => {
   });
 
   it('treats a null server_list as an empty array', async () => {
-    vi.stubEnv('CONNECT_API_URL', 'http://localhost:8080/api/connect/command');
+    setConnectUrl('http://localhost:8080/api/connect/command');
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -47,14 +75,14 @@ describe('game server list service', () => {
     await expect(listGameServers()).resolves.toEqual([]);
   });
 
-  it('fails closed when CONNECT_API_URL is missing or insecure', async () => {
-    vi.stubEnv('CONNECT_API_URL', '');
+  it('fails closed when default cluster is missing or insecure', async () => {
+    setConnectUrl(null);
     await expect(listGameServers()).rejects.toMatchObject({
       status: 503,
       code: 'GAME_SERVERS_UNAVAILABLE',
     });
 
-    vi.stubEnv('CONNECT_API_URL', 'http://game.r2f2.com/api/connect/command');
+    setConnectUrl('http://game.r2f2.com/api/connect/command');
     await expect(listGameServers()).rejects.toMatchObject({
       status: 503,
       code: 'GAME_SERVERS_UNAVAILABLE',
@@ -62,7 +90,7 @@ describe('game server list service', () => {
   });
 
   it('rejects non-ok responses and malformed payloads', async () => {
-    vi.stubEnv('CONNECT_API_URL', 'https://game.r2f2.com/api/connect/command');
+    setConnectUrl('https://game.r2f2.com/api/connect/command');
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(new Response('bad gateway', { status: 502 })),
@@ -88,7 +116,7 @@ describe('game server list service', () => {
   });
 
   it('resolves a single server wsUrl from GetServer', async () => {
-    vi.stubEnv('CONNECT_API_URL', 'https://game.r2f2.com/api/connect/command');
+    setConnectUrl('https://game.r2f2.com/api/connect/command');
     const fetcher = vi.fn().mockResolvedValue(
       Response.json({
         action: 'GetServer',
@@ -111,7 +139,7 @@ describe('game server list service', () => {
   });
 
   it('maps 404, invalid code, and insecure server url when fetching a single server', async () => {
-    vi.stubEnv('CONNECT_API_URL', 'http://localhost:8080/api/connect/command');
+    setConnectUrl('http://localhost:8080/api/connect/command');
     await expect(getGameServer(-1)).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
     await expect(getGameServer(70000)).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
 
@@ -131,7 +159,7 @@ describe('game server list service', () => {
   });
 
   it('resolves default server endpoint from server list and GetServer', async () => {
-    vi.stubEnv('CONNECT_API_URL', 'http://localhost:8080/api/connect/command');
+    setConnectUrl('http://localhost:8080/api/connect/command');
     const fetcher = vi.fn()
       .mockResolvedValueOnce(
         Response.json({

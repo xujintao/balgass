@@ -4,6 +4,11 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { unstable_cache } from 'next/cache';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import {
+  GAME_MAP_NAMES_CACHE_TAG,
+  getDefaultGameCluster,
+  type GameClusterConfig,
+} from './game-clusters';
 
 const MAX_CONFIG_BYTES = 2 * 1024 * 1024;
 const mapListFile = 'IGC_MapList.xml';
@@ -43,8 +48,7 @@ export function parseGameMapNames(xml: string): string[] {
   return names;
 }
 
-function configUrl(): URL {
-  const value = process.env.GAME_CONFIG_URL;
+function parseConfigUrl(value: string | null | undefined): URL {
   if (!value) throw new Error('GAME_CONFIG_URL is required');
   if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(value)) {
     if (!value.endsWith('/') || value.includes('?') || value.includes('#')) {
@@ -68,11 +72,26 @@ function configUrl(): URL {
   return url;
 }
 
-export function isLocalGameConfig(): boolean {
-  return configUrl().protocol === 'file:';
+async function defaultCluster(): Promise<GameClusterConfig> {
+  const cluster = await getDefaultGameCluster();
+  if (!cluster) throw new Error('GAME_CONFIG_URL is required');
+  return cluster;
 }
 
-async function readGameConfig(base: URL, filename: GameConfigFile): Promise<string> {
+export async function getGameConfigBaseUrl(): Promise<URL> {
+  const cluster = await defaultCluster();
+  return parseConfigUrl(cluster.endpoints.gameConfigUrl);
+}
+
+export async function isLocalGameConfig(): Promise<boolean> {
+  return (await getGameConfigBaseUrl()).protocol === 'file:';
+}
+
+async function readGameConfig(
+  base: URL,
+  filename: GameConfigFile,
+  credentials?: { user: string | null; password: string | null },
+): Promise<string> {
   const url = new URL(filename, base);
   let xml: string;
   if (base.protocol === 'file:') {
@@ -80,10 +99,12 @@ async function readGameConfig(base: URL, filename: GameConfigFile): Promise<stri
     if (contents.byteLength > MAX_CONFIG_BYTES) throw new Error('Game config is too large');
     xml = contents.toString('utf8');
   } else {
-    const user = process.env.CADDY_BASIC_AUTH_USER;
-    const password = process.env.CADDY_BASIC_AUTH_PASSWORD;
-    if (!user || !password) throw new Error('Game config credentials are required');
-    const authorization = Buffer.from(`${user}:${password}`).toString('base64');
+    const auth = credentials ?? await (async () => {
+      const cluster = await defaultCluster();
+      return { user: cluster.caddyUser, password: cluster.caddyPassword };
+    })();
+    if (!auth.user || !auth.password) throw new Error('Game config credentials are required');
+    const authorization = Buffer.from(`${auth.user}:${auth.password}`).toString('base64');
     const response = await fetch(url, {
       headers: { Authorization: `Basic ${authorization}` },
       cache: 'no-store',
@@ -101,7 +122,12 @@ async function readGameConfig(base: URL, filename: GameConfigFile): Promise<stri
 }
 
 export async function readGameConfigFile(filename: GameConfigFile): Promise<string> {
-  return readGameConfig(configUrl(), filename);
+  const cluster = await defaultCluster();
+  const base = parseConfigUrl(cluster.endpoints.gameConfigUrl);
+  return readGameConfig(base, filename, {
+    user: cluster.caddyUser,
+    password: cluster.caddyPassword,
+  });
 }
 
 async function loadGameMapNames(baseUrl: string): Promise<string[]> {
@@ -110,10 +136,11 @@ async function loadGameMapNames(baseUrl: string): Promise<string[]> {
 
 const cachedGameMapNames = unstable_cache(loadGameMapNames, ['game-map-names'], {
   revalidate: 60,
+  tags: [GAME_MAP_NAMES_CACHE_TAG],
 });
 
 export async function getGameMapNames(): Promise<string[]> {
-  const base = configUrl();
+  const base = await getGameConfigBaseUrl();
   return base.protocol === 'file:'
     ? loadGameMapNames(base.href)
     : cachedGameMapNames(base.href);

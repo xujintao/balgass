@@ -46,6 +46,68 @@
         }
       }
     },
+    "/admin/clusters": {
+      "get": {
+        "summary": "List configured game clusters (admin only)",
+        "operationId": "get_admin_clusters",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Configured game clusters with derived endpoints and redacted Caddy passwords", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/AdminGameCluster" } } } } } } },
+          "401": { "description": "UNAUTHENTICATED" },
+          "403": { "description": "FORBIDDEN / EMAIL_UNVERIFIED" },
+          "503": { "description": "CLUSTERS_UNAVAILABLE" }
+        }
+      },
+      "post": {
+        "summary": "Create a game cluster configuration (admin only)",
+        "operationId": "post_admin_clusters",
+        "description": "Browser writes require Origin equal to APP_ORIGIN. App writes require X-Client-Type: app and a Bearer token.",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateGameCluster" } } } },
+        "responses": {
+          "200": { "description": "Created game cluster", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "$ref": "#/components/schemas/AdminGameCluster" } } } } } },
+          "400": { "description": "INVALID_INPUT" },
+          "401": { "description": "UNAUTHENTICATED" },
+          "403": { "description": "FORBIDDEN / INVALID_ORIGIN / EMAIL_UNVERIFIED" },
+          "409": { "description": "CLUSTER_DOMAIN_TAKEN / CLUSTER_CONFLICT" },
+          "503": { "description": "CLUSTERS_UNAVAILABLE" }
+        }
+      }
+    },
+    "/admin/clusters/{id}": {
+      "patch": {
+        "summary": "Update a game cluster configuration (admin only)",
+        "operationId": "patch_admin_cluster",
+        "description": "Browser writes require Origin equal to APP_ORIGIN. App writes require X-Client-Type: app and a Bearer token. Omit caddyPassword to preserve the stored password or pass null to clear it.",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateGameCluster" } } } },
+        "responses": {
+          "200": { "description": "Updated game cluster", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "$ref": "#/components/schemas/AdminGameCluster" } } } } } },
+          "400": { "description": "INVALID_INPUT" },
+          "401": { "description": "UNAUTHENTICATED" },
+          "403": { "description": "FORBIDDEN / INVALID_ORIGIN / EMAIL_UNVERIFIED" },
+          "404": { "description": "CLUSTER_NOT_FOUND" },
+          "409": { "description": "CLUSTER_DOMAIN_TAKEN / CLUSTER_CONFLICT" },
+          "503": { "description": "CLUSTERS_UNAVAILABLE" }
+        }
+      },
+      "delete": {
+        "summary": "Delete a game cluster configuration (admin only)",
+        "operationId": "delete_admin_cluster",
+        "description": "Browser writes require Origin equal to APP_ORIGIN. App writes require X-Client-Type: app and a Bearer token.",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Deleted cluster", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "object", "required": ["id", "deleted"], "properties": { "id": { "type": "string", "format": "uuid" }, "deleted": { "type": "boolean", "const": true } } } } } } } },
+          "400": { "description": "INVALID_INPUT" },
+          "401": { "description": "UNAUTHENTICATED" },
+          "403": { "description": "FORBIDDEN / INVALID_ORIGIN / EMAIL_UNVERIFIED" },
+          "404": { "description": "CLUSTER_NOT_FOUND" },
+          "503": { "description": "CLUSTERS_UNAVAILABLE" }
+        }
+      }
+    },
     "/items": {
       "get": {
         "summary": "List public game items or sets in one category",
@@ -2708,6 +2770,62 @@
               }
             }
           }
+        }
+      },
+      "ClusterName": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zh-CN", "en", "es"],
+        "properties": {
+          "zh-CN": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "en": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "es": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      },
+      "AdminGameCluster": {
+        "type": "object",
+        "required": ["id", "name", "domain", "caddyUser", "hasCaddyPassword", "isDefault", "endpoints", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "$ref": "#/components/schemas/ClusterName" },
+          "domain": { "type": "string" },
+          "caddyUser": { "type": ["string", "null"] },
+          "hasCaddyPassword": { "type": "boolean" },
+          "isDefault": { "type": "boolean" },
+          "endpoints": {
+            "type": "object",
+            "required": ["gameConfigUrl", "connectApiUrl"],
+            "properties": {
+              "gameConfigUrl": { "type": "string" },
+              "connectApiUrl": { "type": "string" }
+            }
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CreateGameCluster": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "domain"],
+        "properties": {
+          "name": { "$ref": "#/components/schemas/ClusterName" },
+          "domain": { "type": "string", "minLength": 1, "maxLength": 253 },
+          "caddyUser": { "type": ["string", "null"], "maxLength": 128 },
+          "caddyPassword": { "type": ["string", "null"], "minLength": 1, "maxLength": 256 },
+          "isDefault": { "type": "boolean" }
+        }
+      },
+      "UpdateGameCluster": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": { "$ref": "#/components/schemas/ClusterName" },
+          "domain": { "type": "string", "minLength": 1, "maxLength": 253 },
+          "caddyUser": { "type": ["string", "null"], "maxLength": 128 },
+          "caddyPassword": { "type": ["string", "null"], "minLength": 1, "maxLength": 256 },
+          "isDefault": { "type": "boolean" }
         }
       }
     },

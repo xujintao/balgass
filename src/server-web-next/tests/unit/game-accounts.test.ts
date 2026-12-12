@@ -1,4 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const clusterMock = vi.hoisted(() => ({
+  getDefaultGameCluster: vi.fn(),
+}));
+vi.mock('../../src/lib/game-clusters', () => ({
+  getDefaultGameCluster: clusterMock.getDefaultGameCluster,
+}));
+
 import { createGameAccount, listGameAccounts } from '../../src/lib/game-accounts';
 
 const owner = 'player@example.com';
@@ -6,14 +14,28 @@ const ctx = { user: { email: owner, email_confirmed_at: '2026-10-01' } } as Para
 const authorization = `Basic ${Buffer.from('nextjs:shared-password').toString('base64')}`;
 
 afterEach(() => {
-  vi.unstubAllEnvs();
+  clusterMock.getDefaultGameCluster.mockReset();
   vi.unstubAllGlobals();
 });
 
-function configured() {
-  vi.stubEnv('CONNECT_API_URL', 'https://game.r2f2.com/api/connect/command');
-  vi.stubEnv('CADDY_BASIC_AUTH_USER', 'nextjs');
-  vi.stubEnv('CADDY_BASIC_AUTH_PASSWORD', 'shared-password');
+function configured(
+  connectApiUrl = 'https://game.r2f2.com/api/connect/command',
+  caddyUser: string | null = 'nextjs',
+  caddyPassword: string | null = 'shared-password',
+) {
+  clusterMock.getDefaultGameCluster.mockResolvedValue({
+    id: 'cluster-1',
+    name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' },
+    domain: 'game.r2f2.com',
+    caddyUser,
+    caddyPassword,
+    isDefault: true,
+    endpoints: {
+      isLocal: connectApiUrl.startsWith('http://localhost'),
+      gameConfigUrl: 'https://game.r2f2.com/config/',
+      connectApiUrl,
+    },
+  });
 }
 
 function mockGameFlow(serverUrl: string, commandResponse: Response) {
@@ -79,9 +101,7 @@ describe('game account command service', () => {
   });
 
   it('allows local http command endpoint without Basic Auth credentials in non-production', async () => {
-    vi.stubEnv('CONNECT_API_URL', 'http://localhost:8080/api/connect/command');
-    vi.stubEnv('CADDY_BASIC_AUTH_USER', '');
-    vi.stubEnv('CADDY_BASIC_AUTH_PASSWORD', '');
+    configured('http://localhost:8080/api/connect/command', null, null);
     const fetcher = mockGameFlow('http://localhost:8081', Response.json({ action: 'GetAccountList', out: [] }));
     vi.stubGlobal('fetch', fetcher);
 
@@ -92,11 +112,10 @@ describe('game account command service', () => {
   });
 
   it('fails closed without Basic Auth credentials or with an insecure production URL', async () => {
-    configured();
-    vi.stubEnv('CADDY_BASIC_AUTH_PASSWORD', '');
+    configured('https://game.r2f2.com/api/connect/command', 'nextjs', null);
     vi.stubGlobal('fetch', mockGameFlow('https://game.r2f2.com/s1', Response.json({ action: 'GetAccountList', out: [] })));
     await expect(listGameAccounts(ctx)).rejects.toMatchObject({ code: 'GAME_UNAVAILABLE' });
-    vi.stubEnv('CADDY_BASIC_AUTH_PASSWORD', 'shared-password');
+    configured();
     vi.stubGlobal('fetch', mockGameFlow('http://game.r2f2.com/s1', Response.json({ action: 'GetAccountList', out: [] })));
     await expect(listGameAccounts(ctx)).rejects.toMatchObject({ code: 'GAME_UNAVAILABLE' });
   });

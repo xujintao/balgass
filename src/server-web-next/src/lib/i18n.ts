@@ -19,6 +19,7 @@ const en = {
   gameAccounts: 'Game accounts',
   gameMap: 'Live map',
   adminUsers: 'Users',
+  adminClusters: 'Clusters',
   deploy: 'Deployment',
   deployDiagram: 'Deployment architecture diagram',
   deployUnavailable: 'The deployment diagram is temporarily unavailable.',
@@ -153,6 +154,10 @@ const en = {
     GAME_SERVERS_UNAVAILABLE:
       'The game server list is temporarily unavailable.',
     GAME_ACCOUNT_EXISTS: 'This game account name is already in use.',
+    CLUSTERS_UNAVAILABLE: 'Cluster settings are temporarily unavailable.',
+    CLUSTER_NOT_FOUND: 'The requested cluster was not found.',
+    CLUSTER_DOMAIN_TAKEN: 'A cluster with this domain already exists.',
+    CLUSTER_CONFLICT: 'Cluster state changed. Refresh the page and try again.',
     PASSKEY_UNSUPPORTED:
       'This device does not support passkeys. Use an email code.',
     PASSKEY_CANCELLED:
@@ -178,6 +183,7 @@ const zh: Dictionary = {
   gameAccounts: '游戏账号',
   gameMap: '实时地图',
   adminUsers: '用户管理',
+  adminClusters: '集群管理',
   deploy: '部署图',
   deployDiagram: '部署架构图',
   deployUnavailable: '部署图暂不可用。',
@@ -299,6 +305,10 @@ const zh: Dictionary = {
     GAME_UNAVAILABLE: '游戏账号服务暂不可用。',
     GAME_SERVERS_UNAVAILABLE: '游戏服务器列表暂不可用。',
     GAME_ACCOUNT_EXISTS: '游戏账号名已被使用。',
+    CLUSTERS_UNAVAILABLE: '集群配置暂不可用。',
+    CLUSTER_NOT_FOUND: '集群配置不存在。',
+    CLUSTER_DOMAIN_TAKEN: '该域名已存在对应的集群配置。',
+    CLUSTER_CONFLICT: '集群状态已变化，请刷新后重试。',
     PASSKEY_UNSUPPORTED: '此设备不支持 Passkey，请使用邮件验证码。',
     PASSKEY_CANCELLED: 'Passkey 操作已取消或超时，可以重试或使用邮件验证码。',
     PASSKEY_FAILED: '无法使用 Passkey，请重试或使用邮件验证码。',
@@ -320,6 +330,7 @@ const es: Dictionary = {
   gameAccounts: 'Cuentas de juego',
   gameMap: 'Mapa en vivo',
   adminUsers: 'Usuarios',
+  adminClusters: 'Clústeres',
   deploy: 'Despliegue',
   deployDiagram: 'Diagrama de arquitectura del despliegue',
   deployUnavailable: 'El diagrama de despliegue no está disponible temporalmente.',
@@ -458,6 +469,12 @@ const es: Dictionary = {
     GAME_SERVERS_UNAVAILABLE:
       'La lista de servidores de juego no está disponible temporalmente.',
     GAME_ACCOUNT_EXISTS: 'Este nombre de cuenta de juego ya está en uso.',
+    CLUSTERS_UNAVAILABLE:
+      'La configuración de clústeres no está disponible temporalmente.',
+    CLUSTER_NOT_FOUND: 'No se encontró el clúster solicitado.',
+    CLUSTER_DOMAIN_TAKEN: 'Ya existe un clúster con este dominio.',
+    CLUSTER_CONFLICT:
+      'El estado del clúster cambió. Actualiza la página e inténtalo de nuevo.',
     PASSKEY_UNSUPPORTED:
       'Este dispositivo no admite llaves de acceso. Usa un código por correo.',
     PASSKEY_CANCELLED:

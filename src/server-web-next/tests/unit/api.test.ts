@@ -9,6 +9,22 @@ vi.mock('../../src/lib/admin-users', () => ({
   listAdminUsers: adminMock.list,
   changeUserRole: adminMock.change,
 }));
+const clusterMock = vi.hoisted(() => ({
+  getDefault: vi.fn(),
+  list: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+}));
+vi.mock('../../src/lib/game-clusters', () => ({
+  GAME_MAP_NAMES_CACHE_TAG: 'game-map-names',
+  ITEM_CATALOG_CACHE_TAG: 'item-catalog',
+  getDefaultGameCluster: clusterMock.getDefault,
+  listAdminGameClusters: clusterMock.list,
+  createAdminGameCluster: clusterMock.create,
+  updateAdminGameCluster: clusterMock.update,
+  deleteAdminGameCluster: clusterMock.remove,
+}));
 const mock = vi.hoisted(() => ({
   jar: new Map<string, string>(),
   user: {
@@ -124,10 +140,54 @@ describe('管理员用户 API', () => {
     expect(changed.status).toBe(200);
     expect(adminMock.change).toHaveBeenCalledWith(expect.objectContaining({ user: mock.user }), 'd6ea38c0-c66a-49cc-a6dc-184ec0279c68', 'admin');
   });
+  it('集群配置管理接口需要登录态与来源校验', async () => {
+    clusterMock.list.mockResolvedValue([]);
+    clusterMock.create.mockResolvedValue({ id: 'd6ea38c0-c66a-49cc-a6dc-184ec0279c68', domain: 'game.r2f2.com' });
+    clusterMock.update.mockResolvedValue({ id: 'd6ea38c0-c66a-49cc-a6dc-184ec0279c68', isDefault: true });
+    clusterMock.remove.mockResolvedValue({ id: 'd6ea38c0-c66a-49cc-a6dc-184ec0279c68', deleted: true });
+
+    expect((await handle(new Request('http://localhost:3000/api/v1/admin/clusters'), 'admin/clusters')).status).toBe(401);
+    mock.jar.set(ACCESS_COOKIE, 'access');
+    expect((await handle(new Request('http://localhost:3000/api/v1/admin/clusters'), 'admin/clusters')).status).toBe(200);
+    expect(clusterMock.list).toHaveBeenCalledWith(expect.objectContaining({ user: mock.user }));
+
+    const createPayload = { name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' }, domain: 'game.r2f2.com' };
+    const created = await handle(request('admin/clusters', createPayload), 'admin/clusters');
+    expect(created.status).toBe(200);
+    expect(clusterMock.create).toHaveBeenCalledWith(expect.objectContaining({ user: mock.user }), createPayload);
+
+    const clusterPath = 'admin/clusters/d6ea38c0-c66a-49cc-a6dc-184ec0279c68';
+    const updated = await handle(new Request(`http://localhost:3000/api/v1/${clusterPath}`, {
+      method: 'PATCH',
+      headers: { Origin: 'http://localhost:3000', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isDefault: true }),
+    }), clusterPath);
+    expect(updated.status).toBe(200);
+    expect(clusterMock.update).toHaveBeenCalledWith(expect.objectContaining({ user: mock.user }), 'd6ea38c0-c66a-49cc-a6dc-184ec0279c68', { isDefault: true });
+
+    const deleted = await handle(new Request(`http://localhost:3000/api/v1/${clusterPath}`, {
+      method: 'DELETE',
+      headers: { Origin: 'http://localhost:3000' },
+    }), clusterPath);
+    expect(deleted.status).toBe(200);
+    expect(clusterMock.remove).toHaveBeenCalledWith(expect.objectContaining({ user: mock.user }), 'd6ea38c0-c66a-49cc-a6dc-184ec0279c68');
+  });
 });
 describe('道具商城 API', () => {
   it('公开目录无需会话，分类无效返回 400', async () => {
-    process.env.GAME_CONFIG_URL = new URL('../../../../config/server-game-common/IGCData/', import.meta.url).href;
+    clusterMock.getDefault.mockResolvedValue({
+      id: 'cluster-1',
+      name: { 'zh-CN': '测试服', en: 'Test', es: 'Pruebas' },
+      domain: 'localhost',
+      caddyUser: null,
+      caddyPassword: null,
+      isDefault: true,
+      endpoints: {
+        isLocal: true,
+        gameConfigUrl: new URL('../../../../config/server-game-common/IGCData/', import.meta.url).href,
+        connectApiUrl: 'http://localhost:8080/api/connect/command',
+      },
+    });
     const response = await handle(new Request('http://localhost:3000/api/v1/items?kind=sword'), 'items');
     expect(response.status).toBe(200);
     const json = await response.json();
@@ -140,7 +200,7 @@ describe('道具商城 API', () => {
     expect((await es.json()).data.items.find((item: { section: number; index: number }) => item.section === 0 && item.index === 1).name).toBe('Short Sword');
     const invalid = await handle(new Request('http://localhost:3000/api/v1/items?kind=unknown'), 'items');
     expect(invalid.status).toBe(400);
-    delete process.env.GAME_CONFIG_URL;
+    clusterMock.getDefault.mockReset();
   });
   it('订单列表和创建要求身份，创建使用已验证的用户上下文', async () => {
     const list = await handle(new Request('http://localhost:3000/api/v1/orders'), 'orders');
@@ -525,7 +585,19 @@ describe('认证 API', () => {
     expect(mock.jar.get(REFRESH_COOKIE)).toBe('refresh');
   });
   it('按编号查询单服连接地址无需登录态', async () => {
-    vi.stubEnv('CONNECT_API_URL', 'https://game.r2f2.com/api/connect/command');
+    clusterMock.getDefault.mockResolvedValue({
+      id: 'cluster-1',
+      name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' },
+      domain: 'game.r2f2.com',
+      caddyUser: null,
+      caddyPassword: null,
+      isDefault: true,
+      endpoints: {
+        isLocal: false,
+        gameConfigUrl: 'https://game.r2f2.com/config/',
+        connectApiUrl: 'https://game.r2f2.com/api/connect/command',
+      },
+    });
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -545,7 +617,7 @@ describe('认证 API', () => {
         data: { code: 1, name: 'Regular', wsUrl: 'wss://game.r2f2.com/s1/api/game' },
       });
     } finally {
-      vi.unstubAllEnvs();
+      clusterMock.getDefault.mockReset();
       vi.unstubAllGlobals();
     }
   });

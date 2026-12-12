@@ -17,6 +17,7 @@ export async function AdminNavLink() {
   const t = await siteDictionary();
   return <>
     <NavLink href="/admin/users">{t.adminUsers}</NavLink>
+    <NavLink href="/admin/clusters">{t.adminClusters}</NavLink>
     <NavLink href="/deploy">{t.deploy}</NavLink>
   </>;
 }

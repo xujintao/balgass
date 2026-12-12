@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from './errors';
+import { getDefaultGameCluster } from './game-clusters';
 
 export interface GameServer {
   code: number;
@@ -93,7 +94,7 @@ export async function getDefaultGameServerEndpoint(): Promise<GameServerEndpoint
 }
 
 async function connectRequest(action: 'GetServerList' | 'GetServer', input: Record<string, unknown>): Promise<unknown> {
-  const url = endpoint();
+  const url = await endpoint();
   let response: Response;
   try {
     response = await fetch(url, {
@@ -143,8 +144,14 @@ function parseServerBaseUrl(raw: string): { baseUrl: string; wsUrl: string } {
   return { baseUrl, wsUrl };
 }
 
-function endpoint(): URL {
-  const value = process.env.CONNECT_API_URL;
+async function endpoint(): Promise<URL> {
+  let cluster;
+  try {
+    cluster = await getDefaultGameCluster();
+  } catch {
+    throw new ApiError(503, 'GAME_SERVERS_UNAVAILABLE', '游戏服务器列表服务暂不可用。');
+  }
+  const value = cluster?.endpoints.connectApiUrl;
   if (!value) throw new ApiError(503, 'GAME_SERVERS_UNAVAILABLE', '游戏服务器列表服务未配置。');
   let url: URL;
   try {

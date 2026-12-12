@@ -48,7 +48,7 @@ Passkey 是 Supabase 的实验接口；`@supabase/supabase-js` 固定为 2.105.0
 
 部署时由 `game.r2f2.com` 的 HTTPS 入口代理 `/api/game/command` 与公开的 `/api/game` WebSocket；现有 VPS 防火墙规则继续阻止公网直连 8080。server-game 不再认证直接访问其命令接口的请求，同一 Docker 网桥中的容器可绕过 Caddy。部署时需协调切换 Caddy、游戏服务和网站；旧 Django 账号接口不参与新网站调用。
 
-公开的 `/game` 与 `/items` 页面使用三个独立地址：`GAME_API_URL` 仅供 Next.js 服务端执行命令，`GAME_WEBSOCKET_URL` 传给浏览器连接实时地图，`GAME_CONFIG_URL` 仅供 Next.js 服务端读取配置目录。本地在 `.env.local` 设置 `GAME_CONFIG_URL=../../config/server-game-common/IGCData/`（相对 `src/server-web-next` 的跨平台目录路径，也支持 `file:///` 绝对 URL），直接读取 XML；生产设置 `GAME_CONFIG_URL=https://game.r2f2.com/config/`、`GAME_WEBSOCKET_URL=wss://game.r2f2.com/api/game`。三个变量均需显式配置，目录 URL 必须以 `/` 结尾。地图与道具配置的 HTTPS 解析结果缓存 60 秒；本地文件不缓存。
+Caddy 与 Connect Server 的地址及 Basic Auth 凭据不再通过环境变量配置，统一由管理员在 `/admin/clusters` 页面（对应数据库表 `public.game_clusters`，迁移文件 `20261212000100_create_game_clusters.sql`）动态管理。每个集群维护多语言名称（`zh-CN` / `en` / `es`）、`domain`、`caddyUser` 与 `caddyPassword`：公网域名自动拼接 `https://<domain>/config/` 与 `https://<domain>/api/connect/command`，本地 `localhost`（或 `127.0.0.1`、`[::1]`）自动拼接 `../../config/server-game-common/IGCData/` 与 `http://localhost:8080/api/connect/command`。前台页面（`/map`、`/items`、`/game/accounts` 与服务器列表）读取当前标记为默认的集群配置；HTTPS 解析结果缓存 60 秒并在集群配置变更时立即失效，本地文件不缓存。
 
 Caddy 容器将 VPS 的 `IGCData` 目录只读挂载到 `/srv/game-config`，例如使用 `-v ~/balgass/config/server-game-common/IGCData:/srv/game-config:ro`。在现有 `game.r2f2.com` 站点中增加以下路由；`/config/` 只放行列出的文件，不要对整个目录启用 `file_server`：
 

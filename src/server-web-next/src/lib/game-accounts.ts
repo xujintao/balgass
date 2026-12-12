@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from './errors';
+import { getDefaultGameCluster } from './game-clusters';
 import { getDefaultGameServerEndpoint } from './game-servers';
 import type { context } from './session';
 
@@ -24,9 +25,15 @@ async function endpoint() {
   }
 }
 
-function gameBasicAuthorization(url: URL) {
-  const user = process.env.CADDY_BASIC_AUTH_USER;
-  const password = process.env.CADDY_BASIC_AUTH_PASSWORD;
+async function gameBasicAuthorization(url: URL) {
+  let cluster;
+  try {
+    cluster = await getDefaultGameCluster();
+  } catch {
+    throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务暂不可用。');
+  }
+  const user = cluster?.caddyUser;
+  const password = cluster?.caddyPassword;
   if (!user || !password) {
     if (url.protocol === 'https:')
       throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务未配置。');
@@ -43,7 +50,7 @@ function email(ctx: UserContext) {
 
 async function gameRequest(action: 'GetAccountList' | 'CreateAccount', input: Record<string, string>) {
   const url = await endpoint();
-  const authorization = gameBasicAuthorization(url);
+  const authorization = await gameBasicAuthorization(url);
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (authorization) headers.Authorization = authorization;
   let response: Response;

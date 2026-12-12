@@ -2,7 +2,8 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { ApiError } from './errors';
-import { isLocalGameConfig, readGameConfigFile } from './game-config';
+import { ITEM_CATALOG_CACHE_TAG } from './game-clusters';
+import { getGameConfigBaseUrl, readGameConfigFile } from './game-config';
 import type { Locale } from './i18n';
 
 export const itemKindGroups = [
@@ -270,7 +271,8 @@ export function parseItemCatalog(xml: {
   return { items, sets };
 }
 
-async function loadCatalog(): Promise<Catalog> {
+async function loadCatalog(_baseUrl: string): Promise<Catalog> {
+  void _baseUrl;
   const [skills, items, setTypes, setOptions] = await Promise.all([
     readGameConfigFile('Skills/IGC_SkillList.xml'),
     readGameConfigFile('Items/IGC_ItemList.xml'),
@@ -279,12 +281,16 @@ async function loadCatalog(): Promise<Catalog> {
   ]);
   return parseItemCatalog({ skills, items, setTypes, setOptions });
 }
-const cachedCatalog = unstable_cache(loadCatalog, ['item-catalog'], { revalidate: 60 });
+const cachedCatalog = unstable_cache(loadCatalog, ['item-catalog'], {
+  revalidate: 60,
+  tags: [ITEM_CATALOG_CACHE_TAG],
+});
 export async function getItemCatalog(): Promise<Catalog> {
   try {
-    return isLocalGameConfig()
-      ? await loadCatalog()
-      : await cachedCatalog();
+    const base = await getGameConfigBaseUrl();
+    return base.protocol === 'file:'
+      ? await loadCatalog(base.href)
+      : await cachedCatalog(base.href);
   } catch (error) {
     console.error('Unable to load item catalog:', error);
     throw new ApiError(503, 'ITEM_CATALOG_UNAVAILABLE', '道具目录暂不可用。');

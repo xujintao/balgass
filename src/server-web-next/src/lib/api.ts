@@ -21,6 +21,12 @@ import { getGameServer, listGameServers } from './game-servers';
 import { listItems, parseItemKind } from './item-catalog';
 import { createOrder, listOrders } from './item-orders';
 import { changeUserRole, listAdminUsers } from './admin-users';
+import {
+  createAdminGameCluster,
+  deleteAdminGameCluster,
+  listAdminGameClusters,
+  updateAdminGameCluster,
+} from './game-clusters';
 import { itemLocaleFromRequest } from './item-locale';
 import {
   otpSend,
@@ -52,6 +58,7 @@ const routes: Record<string, string[]> = {
   items: ['GET'],
   orders: ['GET', 'POST'],
   'admin/users': ['GET'],
+  'admin/clusters': ['GET', 'POST'],
 };
 async function body(request: Request) {
   if (
@@ -93,7 +100,8 @@ export async function dispatch(request: Request, path: string) {
     routes[path] ??
     (/^game\/servers\/\d+$/.test(path) ? ['GET'] :
       /^auth\/passkeys\/[0-9a-f-]+$/i.test(path) ? ['DELETE'] :
-      /^admin\/users\/[0-9a-f-]+\/role$/i.test(path) ? ['PATCH'] : undefined);
+      /^admin\/users\/[0-9a-f-]+\/role$/i.test(path) ? ['PATCH'] :
+      /^admin\/clusters\/[0-9a-f-]+$/i.test(path) ? ['PATCH', 'DELETE'] : undefined);
   if (!allowed) throw new ApiError(404, 'NOT_FOUND', '接口不存在。');
   if (!allowed.includes(method))
     throw new ApiError(405, 'METHOD_NOT_ALLOWED', '请求方法不支持。', {
@@ -237,6 +245,20 @@ export async function dispatch(request: Request, path: string) {
     const id = z.uuid().parse(path.split('/')[2]);
     const input = z.strictObject({ role: z.enum(['player', 'admin']) }).parse(await body(request));
     return changeUserRole(ctx, id, input.role);
+  }
+  if (path === 'admin/clusters' && method === 'GET') {
+    return listAdminGameClusters(ctx);
+  }
+  if (path === 'admin/clusters' && method === 'POST') {
+    return createAdminGameCluster(ctx, await body(request));
+  }
+  if (/^admin\/clusters\/[^/]+$/.test(path) && method === 'PATCH') {
+    const id = z.uuid().parse(path.split('/')[2]);
+    return updateAdminGameCluster(ctx, id, await body(request));
+  }
+  if (/^admin\/clusters\/[^/]+$/.test(path) && method === 'DELETE') {
+    const id = z.uuid().parse(path.split('/')[2]);
+    return deleteAdminGameCluster(ctx, id);
   }
   if (path === 'orders' && method === 'GET') return listOrders(ctx, itemLocaleFromRequest(request));
   if (path === 'orders' && method === 'POST') return createOrder(ctx, await body(request), itemLocaleFromRequest(request));

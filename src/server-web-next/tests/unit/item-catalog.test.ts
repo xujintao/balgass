@@ -4,6 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
+const clusterMock = vi.hoisted(() => ({
+  getDefaultGameCluster: vi.fn(),
+}));
+vi.mock('../../src/lib/game-clusters', () => ({
+  GAME_MAP_NAMES_CACHE_TAG: 'game-map-names',
+  ITEM_CATALOG_CACHE_TAG: 'item-catalog',
+  getDefaultGameCluster: clusterMock.getDefaultGameCluster,
+}));
 import { getItemCatalog, listItems, parseItemCatalog, type CatalogItem } from '../../src/lib/item-catalog';
 
 const base = new URL('../../../../config/server-game-common/IGCData/', import.meta.url);
@@ -39,7 +47,19 @@ describe('item catalog', () => {
     expect(sword.detail[15].damage).not.toBe(sword.detail[0].damage);
   });
   it('loads local files and lists a category', async () => {
-    vi.stubEnv('GAME_CONFIG_URL', base.href);
+    clusterMock.getDefaultGameCluster.mockResolvedValue({
+      id: 'cluster-1',
+      name: { 'zh-CN': '测试服', en: 'Test', es: 'Pruebas' },
+      domain: 'localhost',
+      caddyUser: null,
+      caddyPassword: null,
+      isDefault: true,
+      endpoints: {
+        isLocal: true,
+        gameConfigUrl: base.href,
+        connectApiUrl: 'http://localhost:8080/api/connect/command',
+      },
+    });
     try {
       expect((await getItemCatalog()).items.length).toBeGreaterThan(500);
       const swords = await listItems('sword');
