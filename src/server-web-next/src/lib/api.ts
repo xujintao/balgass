@@ -20,11 +20,12 @@ import { createGameAccount, listGameAccounts } from './game-accounts';
 import { getGameServer, listGameServers } from './game-servers';
 import { listItems, parseItemKind } from './item-catalog';
 import { createOrder, listOrders } from './item-orders';
-import { changeUserRole, listAdminUsers } from './admin-users';
+import { changeUserRole, isOptionalAdmin, listAdminUsers } from './admin-users';
 import {
   createAdminGameCluster,
   deleteAdminGameCluster,
   listAdminGameClusters,
+  listPublicGameClusters,
   updateAdminGameCluster,
 } from './game-clusters';
 import { itemLocaleFromRequest } from './item-locale';
@@ -54,7 +55,7 @@ const routes: Record<string, string[]> = {
   me: ['GET'],
   'me/nickname': ['PATCH'],
   'game/accounts': ['GET', 'POST'],
-  'game/servers': ['GET'],
+  'game/clusters': ['GET'],
   items: ['GET'],
   orders: ['GET', 'POST'],
   'admin/users': ['GET'],
@@ -98,7 +99,7 @@ export async function dispatch(request: Request, path: string) {
   const method = request.method;
   const allowed =
     routes[path] ??
-    (/^game\/servers\/\d+$/.test(path) ? ['GET'] :
+    (/^game\/clusters\/[^/]+\/servers(?:\/\d+)?$/.test(path) ? ['GET'] :
       /^auth\/passkeys\/[0-9a-f-]+$/i.test(path) ? ['DELETE'] :
       /^admin\/users\/[0-9a-f-]+\/role$/i.test(path) ? ['PATCH'] :
       /^admin\/clusters\/[0-9a-f-]+$/i.test(path) ? ['PATCH', 'DELETE'] : undefined);
@@ -121,9 +122,23 @@ export async function dispatch(request: Request, path: string) {
     if (!isApp(request) || request.headers.has('origin'))
       assertOrigin(request.headers, config().origin);
   }
-  if (path === 'game/servers' && method === 'GET') return listGameServers();
-  const gameServerMatch = /^game\/servers\/(\d+)$/.exec(path);
-  if (gameServerMatch && method === 'GET') return getGameServer(Number(gameServerMatch[1]));
+  if (path === 'game/clusters' && method === 'GET') {
+    return listPublicGameClusters({ includeLocal: await isOptionalAdmin(request) });
+  }
+  const clusterServersMatch = /^game\/clusters\/([^/]+)\/servers$/.exec(path);
+  if (clusterServersMatch && method === 'GET') {
+    return listGameServers(decodeClusterDomain(clusterServersMatch[1]), {
+      includeLocal: await isOptionalAdmin(request),
+    });
+  }
+  const clusterServerMatch = /^game\/clusters\/([^/]+)\/servers\/(\d+)$/.exec(path);
+  if (clusterServerMatch && method === 'GET') {
+    return getGameServer(
+      Number(clusterServerMatch[2]),
+      decodeClusterDomain(clusterServerMatch[1]),
+      { includeLocal: await isOptionalAdmin(request) },
+    );
+  }
   const client = supabase();
   if (path === 'auth/otp/send' && method === 'POST') {
     const input = otpSend.parse(await body(request));
@@ -326,5 +341,13 @@ export async function handle(request: Request, path: string) {
         },
       },
     );
+  }
+}
+
+function decodeClusterDomain(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    throw new ApiError(400, 'INVALID_INPUT', '集群域名无效。');
   }
 }

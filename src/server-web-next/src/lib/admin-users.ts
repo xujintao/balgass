@@ -1,7 +1,7 @@
 import 'server-only';
 import { ApiError } from './errors';
 import { supabaseAdmin } from './supabase-admin';
-import type { context } from './session';
+import { context } from './session';
 
 type Context = Awaited<ReturnType<typeof context>>;
 export type UserRole = 'player' | 'admin';
@@ -25,6 +25,15 @@ export async function isAdmin(userId: string): Promise<boolean> {
 export async function assertAdmin(ctx: Context) {
   if (!await isAdmin(ctx.user.id))
     throw new ApiError(403, 'FORBIDDEN', '仅管理员可以访问。');
+}
+
+export async function isOptionalAdmin(request?: Request): Promise<boolean> {
+  try {
+    const ctx = await context(request);
+    return await isAdmin(ctx.user.id);
+  } catch {
+    return false;
+  }
 }
 
 export async function listAdminUsers(ctx: Context, page: number) {

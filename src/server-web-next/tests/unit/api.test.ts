@@ -4,13 +4,21 @@ vi.mock('../../src/lib/item-orders', () => ({
   createOrder: vi.fn().mockResolvedValue({ id: 'order-1', status: 'PENDING' }),
   listOrders: vi.fn().mockResolvedValue([]),
 }));
-const adminMock = vi.hoisted(() => ({ list: vi.fn(), change: vi.fn() }));
+const adminMock = vi.hoisted(() => ({
+  list: vi.fn(),
+  change: vi.fn(),
+  isOptionalAdmin: vi.fn(),
+}));
 vi.mock('../../src/lib/admin-users', () => ({
   listAdminUsers: adminMock.list,
   changeUserRole: adminMock.change,
+  isOptionalAdmin: adminMock.isOptionalAdmin,
 }));
 const clusterMock = vi.hoisted(() => ({
   getDefault: vi.fn(),
+  getByDomain: vi.fn(),
+  listPublic: vi.fn(),
+  listAll: vi.fn(),
   list: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
@@ -20,6 +28,9 @@ vi.mock('../../src/lib/game-clusters', () => ({
   GAME_MAP_NAMES_CACHE_TAG: 'game-map-names',
   ITEM_CATALOG_CACHE_TAG: 'item-catalog',
   getDefaultGameCluster: clusterMock.getDefault,
+  getGameClusterByDomain: clusterMock.getByDomain,
+  listPublicGameClusters: clusterMock.listPublic,
+  listGameClusters: clusterMock.listAll,
   listAdminGameClusters: clusterMock.list,
   createAdminGameCluster: clusterMock.create,
   updateAdminGameCluster: clusterMock.update,
@@ -110,6 +121,7 @@ beforeEach(() => {
   mock.signOut.mockResolvedValue({ error: null });
   adminMock.list.mockResolvedValue({ users: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
   adminMock.change.mockResolvedValue({ id: 'd6ea38c0-c66a-49cc-a6dc-184ec0279c68', role: 'admin' });
+  adminMock.isOptionalAdmin.mockResolvedValue(false);
 });
 describe('管理员用户 API', () => {
   it('未登录无法获取用户列表或修改角色', async () => {
@@ -584,40 +596,121 @@ describe('认证 API', () => {
     expect(refresh.status).toBe(502);
     expect(mock.jar.get(REFRESH_COOKIE)).toBe('refresh');
   });
-  it('按编号查询单服连接地址无需登录态', async () => {
-    clusterMock.getDefault.mockResolvedValue({
-      id: 'cluster-1',
-      name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' },
-      domain: 'game.r2f2.com',
+  it('旧版无集群前缀的 game/servers 路由已移除', async () => {
+    const listRes = await handle(
+      new Request('http://localhost:3000/api/v1/game/servers'),
+      'game/servers',
+    );
+    expect(listRes.status).toBe(404);
+    expect(await listRes.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+
+    const singleRes = await handle(
+      new Request('http://localhost:3000/api/v1/game/servers/1'),
+      'game/servers/1',
+    );
+    expect(singleRes.status).toBe(404);
+    expect(await singleRes.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+  });
+  it('公开集群列表与嵌套服务器路由按管理员权限控制本地集群可见性', async () => {
+    clusterMock.listPublic.mockResolvedValue([
+      { domain: 'game.r2f2.com', name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' } },
+    ]);
+    const listRes = await handle(
+      new Request('http://localhost:3000/api/v1/game/clusters'),
+      'game/clusters',
+    );
+    expect(listRes.status).toBe(200);
+    expect(await listRes.json()).toEqual({
+      data: [{ domain: 'game.r2f2.com', name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' } }],
+    });
+    expect(clusterMock.listPublic).toHaveBeenCalledWith({ includeLocal: false });
+
+    adminMock.isOptionalAdmin.mockResolvedValueOnce(true);
+    clusterMock.getByDomain.mockResolvedValueOnce({
+      id: 'local-1',
+      name: { 'zh-CN': '本地', en: 'Local', es: 'Local' },
+      domain: 'localhost:8080',
       caddyUser: null,
       caddyPassword: null,
-      isDefault: true,
+      isDefault: false,
       endpoints: {
-        isLocal: false,
-        gameConfigUrl: 'https://game.r2f2.com/config/',
-        connectApiUrl: 'https://game.r2f2.com/api/connect/command',
+        isLocal: true,
+        gameConfigUrl: '../../config/server-game-common/IGCData/',
+        connectApiUrl: 'http://localhost:8080/api/connect/command',
       },
     });
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
         Response.json({
-          action: 'GetServer',
-          out: { server: { code: 1, name: 'Regular', url: 'https://game.r2f2.com/s1' } },
+          action: 'GetServerList',
+          out: { server_list: [{ code: 0, name: 'Local-1', percent: 15, type: 1 }] },
         }),
       ),
     );
     try {
-      const res = await handle(
-        new Request('http://localhost:3000/api/v1/game/servers/1'),
-        'game/servers/1',
+      const localServersRes = await handle(
+        new Request('http://localhost:3000/api/v1/game/clusters/localhost%3A8080/servers'),
+        'game/clusters/localhost%3A8080/servers',
       );
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({
-        data: { code: 1, name: 'Regular', wsUrl: 'wss://game.r2f2.com/s1/api/game' },
+      expect(localServersRes.status).toBe(200);
+      expect(clusterMock.getByDomain).toHaveBeenCalledWith('localhost:8080', {
+        includeLocal: true,
+      });
+      expect(await localServersRes.json()).toEqual({
+        data: [{ code: 0, name: 'Local-1', percent: 15, nonPvp: true }],
+      });
+
+      clusterMock.getByDomain.mockResolvedValueOnce({
+        id: 'cluster-1',
+        name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' },
+        domain: 'game.r2f2.com',
+        caddyUser: null,
+        caddyPassword: null,
+        isDefault: true,
+        endpoints: {
+          isLocal: false,
+          gameConfigUrl: 'https://game.r2f2.com/config/',
+          connectApiUrl: 'https://game.r2f2.com/api/connect/command',
+        },
+      });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          Response.json({
+            action: 'GetServer',
+            out: { server: { code: 2, name: 'Global-2', url: 'https://game.r2f2.com/s2' } },
+          }),
+        ),
+      );
+      const singleRes = await handle(
+        new Request('http://localhost:3000/api/v1/game/clusters/game.r2f2.com/servers/2'),
+        'game/clusters/game.r2f2.com/servers/2',
+      );
+      expect(singleRes.status).toBe(200);
+      expect(await singleRes.json()).toEqual({
+        data: { code: 2, name: 'Global-2', wsUrl: 'wss://game.r2f2.com/s2/api/game' },
+      });
+
+      clusterMock.getByDomain.mockResolvedValueOnce(null);
+      const hiddenLocalRes = await handle(
+        new Request('http://localhost:3000/api/v1/game/clusters/localhost/servers'),
+        'game/clusters/localhost/servers',
+      );
+      expect(hiddenLocalRes.status).toBe(404);
+      expect(await hiddenLocalRes.json()).toMatchObject({
+        error: { code: 'CLUSTER_NOT_FOUND' },
+      });
+
+      const badEncodingRes = await handle(
+        new Request('http://localhost:3000/api/v1/game/clusters/%E0%A4%A/servers'),
+        'game/clusters/%E0%A4%A/servers',
+      );
+      expect(badEncodingRes.status).toBe(400);
+      expect(await badEncodingRes.json()).toMatchObject({
+        error: { code: 'INVALID_INPUT' },
       });
     } finally {
-      clusterMock.getDefault.mockReset();
       vi.unstubAllGlobals();
     }
   });

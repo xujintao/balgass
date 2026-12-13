@@ -36,6 +36,11 @@ export type AdminGameCluster = {
   updatedAt: string;
 };
 
+export type PublicGameCluster = {
+  domain: string;
+  name: ClusterName;
+};
+
 export type GameClusterConfig = {
   id: string;
   name: ClusterName;
@@ -119,8 +124,44 @@ const cachedDefaultGameCluster = unstable_cache(
   { revalidate: 60, tags: [GAME_CLUSTERS_CACHE_TAG] },
 );
 
+const cachedGameClusters = unstable_cache(
+  loadGameClusters,
+  ['game-clusters-all'],
+  { revalidate: 60, tags: [GAME_CLUSTERS_CACHE_TAG] },
+);
+
 export async function getDefaultGameCluster(): Promise<GameClusterConfig | null> {
   return cachedDefaultGameCluster();
+}
+
+export async function listGameClusters(
+  options?: { includeLocal?: boolean },
+): Promise<GameClusterConfig[]> {
+  const clusters = await cachedGameClusters();
+  if (options?.includeLocal) return clusters;
+  return clusters.filter((cluster) => !cluster.endpoints.isLocal);
+}
+
+export async function listPublicGameClusters(
+  options?: { includeLocal?: boolean },
+): Promise<PublicGameCluster[]> {
+  const clusters = await listGameClusters(options);
+  return clusters.map((cluster) => ({
+    domain: cluster.domain,
+    name: cluster.name,
+  }));
+}
+
+export async function getGameClusterByDomain(
+  domain: string,
+  options?: { includeLocal?: boolean },
+): Promise<GameClusterConfig | null> {
+  const normalized = normalizeClusterDomain(domain);
+  if (!normalized) {
+    throw new ApiError(400, 'INVALID_INPUT', '集群域名无效。');
+  }
+  const clusters = await listGameClusters(options);
+  return clusters.find((cluster) => cluster.domain === normalized) ?? null;
 }
 
 export async function listAdminGameClusters(ctx: Context): Promise<AdminGameCluster[]> {
@@ -262,7 +303,22 @@ async function loadDefaultGameCluster(): Promise<GameClusterConfig | null> {
     throw new ApiError(503, 'CLUSTERS_UNAVAILABLE', '集群配置暂不可用。');
   }
   if (!data) return null;
-  const row = data as ClusterRow;
+  return toGameClusterConfig(data as ClusterRow);
+}
+
+async function loadGameClusters(): Promise<GameClusterConfig[]> {
+  const { data, error } = await supabaseAdmin()
+    .from('game_clusters')
+    .select(SELECT_COLUMNS)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true });
+  if (error) {
+    throw new ApiError(503, 'CLUSTERS_UNAVAILABLE', '集群配置暂不可用。');
+  }
+  return (data as ClusterRow[]).map(toGameClusterConfig);
+}
+
+function toGameClusterConfig(row: ClusterRow): GameClusterConfig {
   return {
     id: row.id,
     name: {

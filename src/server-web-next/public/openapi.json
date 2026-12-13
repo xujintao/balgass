@@ -153,30 +153,47 @@
         }
       }
     },
-    "/game/servers": {
+    "/game/clusters": {
       "get": {
-        "summary": "List online game servers",
-        "operationId": "get_game_servers",
+        "summary": "List visible game clusters (local clusters are only included for admins)",
+        "operationId": "get_game_clusters",
         "security": [],
         "responses": {
-          "200": { "description": "Online game servers ordered by server code", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/GameServer" } } } } } } },
+          "200": { "description": "Visible game clusters ordered by creation time", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/PublicGameCluster" } } } } } } },
+          "503": { "description": "CLUSTERS_UNAVAILABLE" }
+        }
+      }
+    },
+    "/game/clusters/{domain}/servers": {
+      "get": {
+        "summary": "List online game servers for a specific cluster",
+        "operationId": "get_game_cluster_servers",
+        "security": [],
+        "parameters": [
+          { "name": "domain", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Normalized cluster domain (e.g. game.r2f2.com)" }
+        ],
+        "responses": {
+          "200": { "description": "Online game servers for the cluster", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/GameServer" } } } } } } },
+          "400": { "description": "INVALID_INPUT" },
+          "404": { "description": "CLUSTER_NOT_FOUND" },
           "502": { "description": "GAME_SERVERS_UNAVAILABLE" },
           "503": { "description": "GAME_SERVERS_UNAVAILABLE" }
         }
       }
     },
-    "/game/servers/{code}": {
+    "/game/clusters/{domain}/servers/{code}": {
       "get": {
-        "summary": "Get WebSocket endpoint for an online game server",
-        "operationId": "get_game_server",
+        "summary": "Get WebSocket endpoint for an online game server in a specific cluster",
+        "operationId": "get_game_cluster_server",
         "security": [],
         "parameters": [
+          { "name": "domain", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Normalized cluster domain (e.g. game.r2f2.com)" },
           { "name": "code", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 0, "maximum": 65535 } }
         ],
         "responses": {
           "200": { "description": "Online game server connection info", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "$ref": "#/components/schemas/GameServerConnection" } } } } } },
           "400": { "description": "INVALID_INPUT" },
-          "404": { "description": "GAME_SERVER_NOT_FOUND" },
+          "404": { "description": "CLUSTER_NOT_FOUND / GAME_SERVER_NOT_FOUND" },
           "502": { "description": "GAME_SERVERS_UNAVAILABLE" },
           "503": { "description": "GAME_SERVERS_UNAVAILABLE" }
         }
@@ -2780,6 +2797,14 @@
           "zh-CN": { "type": "string", "minLength": 1, "maxLength": 64 },
           "en": { "type": "string", "minLength": 1, "maxLength": 64 },
           "es": { "type": "string", "minLength": 1, "maxLength": 64 }
+        }
+      },
+      "PublicGameCluster": {
+        "type": "object",
+        "required": ["domain", "name"],
+        "properties": {
+          "domain": { "type": "string" },
+          "name": { "$ref": "#/components/schemas/ClusterName" }
         }
       },
       "AdminGameCluster": {

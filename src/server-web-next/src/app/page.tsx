@@ -1,20 +1,25 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { listGameServers, type GameServer } from '@/lib/game-servers';
-import { siteDictionary } from '@/lib/i18n-server';
+import { isOptionalAdmin } from '@/lib/admin-users';
+import { listClusterGameServers, type ClusterGameServers } from '@/lib/game-servers';
+import { siteDictionary, siteLocale } from '@/lib/i18n-server';
 
 export default async function Home() {
   await connection();
-  const t = await siteDictionary();
+  const [locale, t, includeLocal] = await Promise.all([
+    siteLocale(),
+    siteDictionary(),
+    isOptionalAdmin(),
+  ]);
   const features = [
     { href: '/items', title: t.homeFeatureItemsTitle, text: t.homeFeatureItemsText, icon: <SwordIcon /> },
     { href: '/game/accounts', title: t.homeFeatureAccountsTitle, text: t.homeFeatureAccountsText, icon: <ShieldIcon /> },
   ];
-  let servers: GameServer[] | null = null;
+  let clusters: ClusterGameServers[] | null = null;
   try {
-    servers = await listGameServers();
+    clusters = await listClusterGameServers({ includeLocal });
   } catch (error) {
-    console.error('Unable to load game servers:', error);
+    console.error('Unable to load game clusters:', error);
   }
   return (
     <div className="home">
@@ -27,51 +32,67 @@ export default async function Home() {
           <Link className="button-link button-secondary" href="/items">{t.homeCtaItems}</Link>
         </div>
       </section>
+      <section className="clusters-section" aria-label={t.homeClustersTitle}>
+        {clusters === null ? (
+          <div className="cluster-card cluster-empty-card">
+            <p>{t.homeClustersUnavailable}</p>
+          </div>
+        ) : clusters.length === 0 ? (
+          <div className="cluster-card cluster-empty-card">
+            <p>{t.homeClustersEmpty}</p>
+          </div>
+        ) : (
+          <div className="cluster-grid">
+            {clusters.map(({ cluster, servers }) => (
+              <article key={cluster.domain} className="cluster-card">
+                <h2 className="cluster-name">{cluster.name[locale]}</h2>
+                {servers === null ? (
+                  <p>{t.homeServersUnavailable}</p>
+                ) : servers.length === 0 ? (
+                  <p>{t.homeServersEmpty}</p>
+                ) : (
+                  <ul className="server-list">
+                    {servers.map((server) => {
+                      const filled = Math.min(10, Math.ceil(server.percent / 10));
+                      const loadLabel = `${t.serverLoad} ${server.percent}%`;
+                      return (
+                        <li key={server.code} className="server-item">
+                          <span className="server-item-name">
+                            <span className="server-status-dot" aria-hidden="true" />
+                            <strong className="server-name">{t.serverLine(server.code + 1)}</strong>
+                          </span>
+                          <span
+                            className="server-load-cells"
+                            role="img"
+                            aria-label={loadLabel}
+                            title={loadLabel}
+                          >
+                            {Array.from({ length: 10 }, (_, index) => (
+                              <span
+                                key={index}
+                                className={
+                                  index < filled
+                                    ? 'server-load-cell server-load-cell-filled'
+                                    : 'server-load-cell'
+                                }
+                                aria-hidden="true"
+                              />
+                            ))}
+                          </span>
+                          <span className={server.nonPvp ? 'server-mode server-mode-safe' : 'server-mode'}>
+                            {server.nonPvp ? t.serverModeNonPvp : t.serverModePvp}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
       <section className="features">
-        <div className="feature feature-servers" aria-labelledby="home-servers-heading">
-          <h2 id="home-servers-heading">{t.homeServersTitle}</h2>
-          {servers === null ? (
-            <p>{t.homeServersUnavailable}</p>
-          ) : servers.length === 0 ? (
-            <p>{t.homeServersEmpty}</p>
-          ) : (
-            <ul className="server-list">
-              {servers.map((server) => {
-                const filled = Math.min(10, Math.ceil(server.percent / 10));
-                const loadLabel = `${t.serverLoad} ${server.percent}%`;
-                return (
-                  <li key={server.code} className="server-item">
-                    <span className="server-item-name">
-                      <span className="server-status-dot" aria-hidden="true" />
-                      <strong className="server-name">{server.name}</strong>
-                    </span>
-                    <span
-                      className="server-load-cells"
-                      role="img"
-                      aria-label={loadLabel}
-                      title={loadLabel}
-                    >
-                      {Array.from({ length: 10 }, (_, index) => (
-                        <span
-                          key={index}
-                          className={
-                            index < filled
-                              ? 'server-load-cell server-load-cell-filled'
-                              : 'server-load-cell'
-                          }
-                          aria-hidden="true"
-                        />
-                      ))}
-                    </span>
-                    <span className={server.nonPvp ? 'server-mode server-mode-safe' : 'server-mode'}>
-                      {server.nonPvp ? t.serverModeNonPvp : t.serverModePvp}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
         {features.map((feature) => (
           <Link key={feature.href} className="feature" href={feature.href}>
             <span className="feature-icon">{feature.icon}</span>

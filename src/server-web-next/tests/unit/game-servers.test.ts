@@ -2,12 +2,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const clusterMock = vi.hoisted(() => ({
   getDefaultGameCluster: vi.fn(),
+  getGameClusterByDomain: vi.fn(),
+  listGameClusters: vi.fn(),
 }));
 vi.mock('../../src/lib/game-clusters', () => ({
   getDefaultGameCluster: clusterMock.getDefaultGameCluster,
+  getGameClusterByDomain: clusterMock.getGameClusterByDomain,
+  listGameClusters: clusterMock.listGameClusters,
 }));
 
-import { getDefaultGameServerEndpoint, getGameServer, listGameServers } from '../../src/lib/game-servers';
+import { ApiError } from '../../src/lib/errors';
+import {
+  getDefaultGameServerEndpoint,
+  getGameServer,
+  listClusterGameServers,
+  listGameServers,
+} from '../../src/lib/game-servers';
 
 function setConnectUrl(connectApiUrl: string | null) {
   if (!connectApiUrl) {
@@ -31,6 +41,8 @@ function setConnectUrl(connectApiUrl: string | null) {
 
 afterEach(() => {
   clusterMock.getDefaultGameCluster.mockReset();
+  clusterMock.getGameClusterByDomain.mockReset();
+  clusterMock.listGameClusters.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -181,5 +193,118 @@ describe('game server list service', () => {
       url: 'http://localhost:8081',
       wsUrl: 'ws://localhost:8081/api/game',
     });
+  });
+
+  it('queries servers by cluster domain and forwards 400/404 cluster errors', async () => {
+    clusterMock.getGameClusterByDomain.mockResolvedValueOnce({
+      id: 'cluster-2',
+      name: { 'zh-CN': '美服', en: 'US', es: 'US' },
+      domain: 'us.r2f2.com',
+      caddyUser: null,
+      caddyPassword: null,
+      isDefault: false,
+      endpoints: {
+        isLocal: false,
+        gameConfigUrl: 'https://us.r2f2.com/config/',
+        connectApiUrl: 'https://us.r2f2.com/api/connect/command',
+      },
+    });
+    const fetcher = vi.fn().mockResolvedValue(
+      Response.json({
+        action: 'GetServerList',
+        out: { server_list: [{ code: 2, name: 'US-1', percent: 50, type: 0 }] },
+      }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+
+    await expect(listGameServers('us.r2f2.com', { includeLocal: false })).resolves.toEqual([
+      { code: 2, name: 'US-1', percent: 50, nonPvp: false },
+    ]);
+    expect(clusterMock.getGameClusterByDomain).toHaveBeenCalledWith('us.r2f2.com', {
+      includeLocal: false,
+    });
+    expect((fetcher.mock.calls[0][0] as URL).toString()).toBe(
+      'https://us.r2f2.com/api/connect/command',
+    );
+
+    clusterMock.getGameClusterByDomain.mockResolvedValueOnce(null);
+    await expect(listGameServers('localhost', { includeLocal: false })).rejects.toMatchObject({
+      status: 404,
+      code: 'CLUSTER_NOT_FOUND',
+    });
+
+    clusterMock.getGameClusterByDomain.mockRejectedValueOnce(
+      new ApiError(400, 'INVALID_INPUT', '集群域名无效。'),
+    );
+    await expect(listGameServers('bad/domain')).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_INPUT',
+    });
+  });
+
+  it('aggregates cluster server lists while isolating single-cluster failures', async () => {
+    clusterMock.listGameClusters.mockResolvedValue([
+      {
+        id: 'cluster-1',
+        name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' },
+        domain: 'game.r2f2.com',
+        caddyUser: null,
+        caddyPassword: null,
+        isDefault: true,
+        endpoints: {
+          isLocal: false,
+          gameConfigUrl: 'https://game.r2f2.com/config/',
+          connectApiUrl: 'https://game.r2f2.com/api/connect/command',
+        },
+      },
+      {
+        id: 'cluster-2',
+        name: { 'zh-CN': '美服', en: 'US', es: 'US' },
+        domain: 'us.r2f2.com',
+        caddyUser: null,
+        caddyPassword: null,
+        isDefault: false,
+        endpoints: {
+          isLocal: false,
+          gameConfigUrl: 'https://us.r2f2.com/config/',
+          connectApiUrl: 'https://us.r2f2.com/api/connect/command',
+        },
+      },
+    ]);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetcher = vi.fn().mockImplementation((url: URL) => {
+      if (url.hostname === 'game.r2f2.com') {
+        return Promise.resolve(
+          Response.json({
+            action: 'GetServerList',
+            out: { server_list: [{ code: 0, name: 'Global-1', percent: 25, type: 1 }] },
+          }),
+        );
+      }
+      return Promise.reject(new Error('connect timeout'));
+    });
+    vi.stubGlobal('fetch', fetcher);
+
+    try {
+      await expect(listClusterGameServers({ includeLocal: false })).resolves.toEqual([
+        {
+          cluster: {
+            domain: 'game.r2f2.com',
+            name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' },
+          },
+          servers: [{ code: 0, name: 'Global-1', percent: 25, nonPvp: true }],
+        },
+        {
+          cluster: {
+            domain: 'us.r2f2.com',
+            name: { 'zh-CN': '美服', en: 'US', es: 'US' },
+          },
+          servers: null,
+        },
+      ]);
+      expect(clusterMock.listGameClusters).toHaveBeenCalledWith({ includeLocal: false });
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

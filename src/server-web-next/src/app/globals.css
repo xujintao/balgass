@@ -551,6 +551,34 @@ button:disabled {
   margin: 0;
   padding: 13px 22px;
 }
+.clusters-section {
+  margin-top: 20px;
+}
+.cluster-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.cluster-card {
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.cluster-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.cluster-name {
+  margin: 0 0 12px;
+  font-size: 16px;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.cluster-empty-card {
+  padding: 20px 24px;
+}
 .features {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -591,12 +619,9 @@ button:disabled {
   font-size: 13px;
   line-height: 1.7;
 }
-.feature-servers h2 {
-  margin-top: 0;
-}
 .server-list {
   list-style: none;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 8px;
@@ -684,6 +709,7 @@ button:disabled {
 .game-account-form label:first-of-type { margin-top: 0; }
 /* ===== Responsive ===== */
 @media (max-width: 860px) {
+  .cluster-grid,
   .features { grid-template-columns: 1fr; }
   .hero { padding: 40px 32px; }
 }
