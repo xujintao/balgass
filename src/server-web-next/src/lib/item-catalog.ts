@@ -1,4 +1,5 @@
 import 'server-only';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { unstable_cache } from 'next/cache';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { ApiError } from './errors';
@@ -281,16 +282,18 @@ async function loadCatalog(_baseUrl: string): Promise<Catalog> {
   ]);
   return parseItemCatalog({ skills, items, setTypes, setOptions });
 }
-const cachedCatalog = unstable_cache(loadCatalog, ['item-catalog'], {
-  revalidate: 60,
-  tags: [ITEM_CATALOG_CACHE_TAG],
-});
+const cachedCatalog = unstable_cache(
+  async (baseUrl: string) =>
+    gzipSync(JSON.stringify(await loadCatalog(baseUrl))).toString('base64'),
+  ['item-catalog-gzip'],
+  { revalidate: 60, tags: [ITEM_CATALOG_CACHE_TAG] },
+);
 export async function getItemCatalog(): Promise<Catalog> {
   try {
     const base = await getGameConfigBaseUrl();
     return base.protocol === 'file:'
       ? await loadCatalog(base.href)
-      : await cachedCatalog(base.href);
+      : (JSON.parse(gunzipSync(Buffer.from(await cachedCatalog(base.href), 'base64')).toString('utf8')) as Catalog);
   } catch (error) {
     console.error('Unable to load item catalog:', error);
     throw new ApiError(503, 'ITEM_CATALOG_UNAVAILABLE', '道具目录暂不可用。');

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
@@ -45,6 +46,11 @@ describe('item catalog', () => {
     const sword = catalog.items.find((item) => item.kind === 'sword' && item.excellent)!;
     expect(sword.detail[15].level).toBe(15);
     expect(sword.detail[15].damage).not.toBe(sword.detail[0].damage);
+  });
+  it('keeps the gzipped catalog well below Next.js 2MB data cache limit', async () => {
+    const catalog = parseItemCatalog(await gameXml());
+    const encoded = gzipSync(JSON.stringify(catalog)).toString('base64');
+    expect(Buffer.byteLength(encoded, 'utf8')).toBeLessThan(1024 * 1024);
   });
   it('loads local files and lists a category', async () => {
     clusterMock.getDefaultGameCluster.mockResolvedValue({
