@@ -3,7 +3,10 @@ import type { ItemKind } from './item-catalog';
 import type { ExcellentOption } from './item-options';
 
 const en = {
-  items: 'Items', orders: 'My orders', unavailable: 'The item catalog is temporarily unavailable.',
+  items: 'Items', orders: 'My orders', browseItems: 'Browse the item shop',
+  shopTitle: 'Item shop',
+  shopDescription: 'Browse weapons, armor and sets, and choose the options you want.',
+  unavailable: 'The item catalog is temporarily unavailable.',
   noItems: 'No items in this category.', noOrders: 'No orders yet.', setPieces: 'Set pieces',
   level: 'Level', additional: 'Additional', excellent: 'Excellent options',
   skill: 'Skill', twoHand: 'Two handed', attackSpeed: 'Attack speed', wingKind: 'Wing kind',
@@ -36,7 +39,10 @@ const en = {
 };
 type ItemDictionary = typeof en;
 const zh: ItemDictionary = {
-  items: '道具商城', orders: '我的订单', unavailable: '道具目录暂不可用。',
+  items: '道具商城', orders: '我的订单', browseItems: '浏览道具商城',
+  shopTitle: '道具商城',
+  shopDescription: '浏览武器、防具与套装，按需选择强化与卓越属性。',
+  unavailable: '道具目录暂不可用。',
   noItems: '该分类暂无道具。', noOrders: '暂无订单。', setPieces: '套装部件',
   level: '等级', additional: '追加', excellent: '卓越属性',
   skill: '技能', twoHand: '双手', attackSpeed: '攻击速度', wingKind: '翅膀类型',
@@ -68,7 +74,10 @@ const zh: ItemDictionary = {
   },
 };
 const es: ItemDictionary = {
-  items: 'Objetos', orders: 'Mis pedidos', unavailable: 'El catálogo de objetos no está disponible temporalmente.',
+  items: 'Objetos', orders: 'Mis pedidos', browseItems: 'Explorar la tienda',
+  shopTitle: 'Tienda de objetos',
+  shopDescription: 'Explora armas, armaduras y sets, y elige las opciones que quieras.',
+  unavailable: 'El catálogo de objetos no está disponible temporalmente.',
   noItems: 'No hay objetos en esta categoría.', noOrders: 'Aún no hay pedidos.', setPieces: 'Piezas del conjunto',
   level: 'Nivel', additional: 'Adicional', excellent: 'Opciones excelentes',
   skill: 'Habilidad', twoHand: 'Dos manos', attackSpeed: 'Velocidad de ataque', wingKind: 'Tipo de alas',

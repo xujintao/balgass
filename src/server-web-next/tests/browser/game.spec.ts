@@ -39,9 +39,9 @@ test('实时地图订阅、切换和绘制', async ({ page, context }) => {
     window.WebSocket = MockWebSocket;
   `);
 
-  await page.goto('/map');
-  await expect(page).toHaveTitle('实时地图 · r2f2');
-  await expect(page.getByRole('heading', { name: '实时地图' })).toBeVisible();
+  await page.goto('/watch');
+  await expect(page).toHaveTitle('观战 · r2f2');
+  await expect(page.getByRole('heading', { name: '观战' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('已连接');
   await expect(page.getByText('玩家: 1')).toBeVisible();
   await expect(page.getByRole('combobox', { name: '地图' }).locator('option')).toHaveCount(4);

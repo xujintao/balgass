@@ -36,17 +36,17 @@ func (h *httpHandle) init() {
 	for _, cmd := range commands {
 		h.commands[cmd.Action] = cmd
 	}
-	h.GET("/api/game", h.handleGame)
-	h.GET("/api/game/map", h.handleGameMap)
+	h.GET("/api/game/play", h.handlePlay)
+	h.GET("/api/game/watch", h.handleWatch)
 	h.POST("/api/game/command", h.handleCommand, h.handleErr)
 }
 
-func (h *httpHandle) handleGame(c *gin.Context) {
-	handleGame(c.Writer, c.Request)
+func (h *httpHandle) handlePlay(c *gin.Context) {
+	handlePlay(c.Writer, c.Request)
 }
 
-func (h *httpHandle) handleGameMap(c *gin.Context) {
-	handleGameMap(c.Writer, c.Request)
+func (h *httpHandle) handleWatch(c *gin.Context) {
+	handleWatch(c.Writer, c.Request)
 }
 
 func (h *httpHandle) handleCommand(c *gin.Context) {

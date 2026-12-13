@@ -37,7 +37,7 @@ func clientAddr(r *http.Request) string {
 	return r.RemoteAddr
 }
 
-func handleGame(w http.ResponseWriter, r *http.Request) {
+func handlePlay(w http.ResponseWriter, r *http.Request) {
 	c, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		slog.Error("upgrader.Upgrade", "err", err)
@@ -72,7 +72,7 @@ func handleGame(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func handleGameMap(w http.ResponseWriter, r *http.Request) {
+func handleWatch(w http.ResponseWriter, r *http.Request) {
 	c, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		slog.Error("upgrader.Upgrade", "err", err)
@@ -90,11 +90,11 @@ func handleGameMap(w http.ResponseWriter, r *http.Request) {
 	for {
 		var req wsRequest
 		if err := c.ReadJSON(&req); err != nil {
-			slog.Error("map conn.ReadJSON", "err", err, "addr", addr)
+			slog.Error("watch conn.ReadJSON", "err", err, "addr", addr)
 			return
 		}
 		if req.Action != "SubscribeMap" {
-			slog.Error("invalid map websocket request", "action", req.Action, "addr", addr)
+			slog.Error("invalid watch websocket request", "action", req.Action, "addr", addr)
 			continue
 		}
 		data := req.In
@@ -103,7 +103,7 @@ func handleGameMap(w http.ResponseWriter, r *http.Request) {
 		}
 		var msg model.MsgSubscribeMap
 		if err := json.Unmarshal(data, &msg); err != nil {
-			slog.Error("map json.Unmarshal", "err", err, "addr", addr)
+			slog.Error("watch json.Unmarshal", "err", err, "addr", addr)
 			continue
 		}
 		game.Game.UserAction(id, req.Action, &msg)

@@ -2725,11 +2725,11 @@
       },
       "GameServerConnection": {
         "type": "object",
-        "required": ["code", "name", "wsUrl"],
+        "required": ["code", "name", "playWsUrl"],
         "properties": {
           "code": { "type": "integer", "minimum": 0, "maximum": 65535 },
           "name": { "type": "string" },
-          "wsUrl": { "type": "string", "format": "uri" }
+          "playWsUrl": { "type": "string", "format": "uri" }
         }
       },
       "RegistrationVerify": {

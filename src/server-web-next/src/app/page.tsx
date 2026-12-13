@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import { isOptionalAdmin } from '@/lib/admin-users';
 import { listClusterGameServers, type ClusterGameServers } from '@/lib/game-servers';
 import { siteDictionary, siteLocale } from '@/lib/i18n-server';
+import { itemDictionaries } from '@/lib/item-i18n';
 
 export default async function Home() {
   await connection();
@@ -11,8 +12,9 @@ export default async function Home() {
     siteDictionary(),
     isOptionalAdmin(),
   ]);
+  const itemT = itemDictionaries[locale];
   const features = [
-    { href: '/items', title: t.homeFeatureItemsTitle, text: t.homeFeatureItemsText, icon: <SwordIcon /> },
+    { href: '/items', title: itemT.shopTitle, text: itemT.shopDescription, icon: <SwordIcon /> },
     { href: '/game/accounts', title: t.homeFeatureAccountsTitle, text: t.homeFeatureAccountsText, icon: <ShieldIcon /> },
   ];
   let clusters: ClusterGameServers[] | null = null;
@@ -28,8 +30,8 @@ export default async function Home() {
         <h1>{t.homeTitle}</h1>
         <p>{t.homeText}</p>
         <div className="hero-actions">
-          <Link className="button-link" href="/map">{t.homeCtaMap}</Link>
-          <Link className="button-link button-secondary" href="/items">{t.homeCtaItems}</Link>
+          <Link className="button-link" href="/items">{itemT.browseItems}</Link>
+          <Link className="button-link button-secondary" href="/orders">{itemT.orders}</Link>
         </div>
       </section>
       <section className="clusters-section" aria-label={t.homeClustersTitle}>
@@ -54,12 +56,17 @@ export default async function Home() {
                   <ul className="server-list">
                     {servers.map((server) => {
                       const filled = Math.min(10, Math.ceil(server.percent / 10));
+                      const lineName = t.serverLine(server.code + 1);
                       const loadLabel = `${t.serverLoad} ${server.percent}%`;
+                      const watchQuery = new URLSearchParams({
+                        cluster: cluster.domain,
+                        server: String(server.code),
+                      });
                       return (
                         <li key={server.code} className="server-item">
                           <span className="server-item-name">
                             <span className="server-status-dot" aria-hidden="true" />
-                            <strong className="server-name">{t.serverLine(server.code + 1)}</strong>
+                            <strong className="server-name">{lineName}</strong>
                           </span>
                           <span
                             className="server-load-cells"
@@ -82,6 +89,26 @@ export default async function Home() {
                           <span className={server.nonPvp ? 'server-mode server-mode-safe' : 'server-mode'}>
                             {server.nonPvp ? t.serverModeNonPvp : t.serverModePvp}
                           </span>
+                          <div className="server-item-actions">
+                            <button
+                              type="button"
+                              className="server-action-link server-action-play"
+                              disabled
+                              title={t.serverPlaySoon}
+                              aria-label={`${t.serverPlay} ${lineName}`}
+                            >
+                              {t.serverPlay}
+                            </button>
+                            <Link
+                              className="server-action-link server-action-watch"
+                              href={`/watch?${watchQuery.toString()}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`${t.serverWatch} ${lineName}`}
+                            >
+                              {t.serverWatch}
+                            </Link>
+                          </div>
                         </li>
                       );
                     })}

@@ -689,7 +689,7 @@ describe('认证 API', () => {
       );
       expect(singleRes.status).toBe(200);
       expect(await singleRes.json()).toEqual({
-        data: { code: 2, name: 'Global-2', wsUrl: 'wss://game.r2f2.com/s2/api/game' },
+        data: { code: 2, name: 'Global-2', playWsUrl: 'wss://game.r2f2.com/s2/api/game/play' },
       });
 
       clusterMock.getByDomain.mockResolvedValueOnce(null);

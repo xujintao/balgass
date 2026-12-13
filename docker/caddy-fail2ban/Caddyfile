@@ -13,11 +13,11 @@
 			}
 		}
 
-		handle /api/game {
+		handle /api/game/play {
 			reverse_proxy host.docker.internal:{args[1]}
 		}
 
-		handle /api/game/map {
+		handle /api/game/watch {
 			reverse_proxy host.docker.internal:{args[1]}
 		}
 

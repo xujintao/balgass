@@ -23,11 +23,12 @@ export interface ClusterGameServers {
 export interface GameServerConnection {
   code: number;
   name: string;
-  wsUrl: string;
+  playWsUrl: string;
 }
 
 export interface GameServerEndpoint extends GameServerConnection {
   url: string;
+  watchWsUrl: string;
 }
 
 const serverState = z.object({
@@ -110,7 +111,8 @@ export async function getGameServerEndpoint(
     code: server.code,
     name: server.name,
     url: base.baseUrl,
-    wsUrl: base.wsUrl,
+    playWsUrl: base.playWsUrl,
+    watchWsUrl: base.watchWsUrl,
   };
 }
 
@@ -123,7 +125,7 @@ export async function getGameServer(
   return {
     code: server.code,
     name: server.name,
-    wsUrl: server.wsUrl,
+    playWsUrl: server.playWsUrl,
   };
 }
 
@@ -167,7 +169,11 @@ async function connectRequest(
   }
 }
 
-function parseServerBaseUrl(raw: string): { baseUrl: string; wsUrl: string } {
+function parseServerBaseUrl(raw: string): {
+  baseUrl: string;
+  playWsUrl: string;
+  watchWsUrl: string;
+} {
   if (raw.endsWith('/')) {
     throw new ApiError(502, 'GAME_SERVERS_UNAVAILABLE', '游戏服务器地址配置无效。');
   }
@@ -187,8 +193,9 @@ function parseServerBaseUrl(raw: string): { baseUrl: string; wsUrl: string } {
   const basePath = url.pathname === '/' ? '' : url.pathname;
   const baseUrl = `${url.origin}${basePath}`;
   const wsProtocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-  const wsUrl = `${wsProtocol}//${url.host}${basePath}/api/game`;
-  return { baseUrl, wsUrl };
+  const playWsUrl = `${wsProtocol}//${url.host}${basePath}/api/game/play`;
+  const watchWsUrl = `${wsProtocol}//${url.host}${basePath}/api/game/watch`;
+  return { baseUrl, playWsUrl, watchWsUrl };
 }
 
 async function endpoint(

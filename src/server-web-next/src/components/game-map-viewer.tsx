@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useDictionary } from '@/components/locale-provider';
-import styles from '@/app/map/map.module.css';
+import styles from '@/app/watch/watch.module.css';
 
 type Point = { x: number; y: number };
 type Objects = { players: Point[]; monsters: Point[]; npcs: Point[]; stands: Point[] };
@@ -142,7 +142,7 @@ export function GameMapViewer({ maps, websocketUrl }: { maps: string[]; websocke
 
   return (
     <div className={styles.layout}>
-      <section className={styles.viewer} aria-label={t.gameMap}>
+      <section className={styles.viewer} aria-label={t.gameWatch}>
         <div className={styles.canvasWrap}>
           <canvas ref={canvasRef} width="512" height="512" aria-label={name} />
         </div>

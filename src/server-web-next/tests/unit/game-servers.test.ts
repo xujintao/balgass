@@ -127,7 +127,7 @@ describe('game server list service', () => {
     });
   });
 
-  it('resolves a single server wsUrl from GetServer', async () => {
+  it('resolves a single server playWsUrl from GetServer', async () => {
     setConnectUrl('https://game.r2f2.com/api/connect/command');
     const fetcher = vi.fn().mockResolvedValue(
       Response.json({
@@ -142,7 +142,7 @@ describe('game server list service', () => {
     await expect(getGameServer(1)).resolves.toEqual({
       code: 1,
       name: 'Server 2',
-      wsUrl: 'wss://game.r2f2.com/s2/api/game',
+      playWsUrl: 'wss://game.r2f2.com/s2/api/game/play',
     });
     expect(JSON.parse((fetcher.mock.calls[0][1] as RequestInit).body as string)).toEqual({
       action: 'GetServer',
@@ -191,7 +191,8 @@ describe('game server list service', () => {
       code: 0,
       name: 'Regular',
       url: 'http://localhost:8081',
-      wsUrl: 'ws://localhost:8081/api/game',
+      playWsUrl: 'ws://localhost:8081/api/game/play',
+      watchWsUrl: 'ws://localhost:8081/api/game/watch',
     });
   });
 
