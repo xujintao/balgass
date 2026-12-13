@@ -134,18 +134,14 @@ export async function getDefaultGameCluster(): Promise<GameClusterConfig | null>
   return cachedDefaultGameCluster();
 }
 
-export async function listGameClusters(
-  options?: { includeLocal?: boolean },
-): Promise<GameClusterConfig[]> {
+export async function listGameClusters(): Promise<GameClusterConfig[]> {
   const clusters = await cachedGameClusters();
-  if (options?.includeLocal) return clusters;
+  if (process.env.NODE_ENV !== 'production') return clusters;
   return clusters.filter((cluster) => !cluster.endpoints.isLocal);
 }
 
-export async function listPublicGameClusters(
-  options?: { includeLocal?: boolean },
-): Promise<PublicGameCluster[]> {
-  const clusters = await listGameClusters(options);
+export async function listPublicGameClusters(): Promise<PublicGameCluster[]> {
+  const clusters = await listGameClusters();
   return clusters.map((cluster) => ({
     domain: cluster.domain,
     name: cluster.name,
@@ -154,14 +150,26 @@ export async function listPublicGameClusters(
 
 export async function getGameClusterByDomain(
   domain: string,
-  options?: { includeLocal?: boolean },
 ): Promise<GameClusterConfig | null> {
   const normalized = normalizeClusterDomain(domain);
   if (!normalized) {
     throw new ApiError(400, 'INVALID_INPUT', '集群域名无效。');
   }
-  const clusters = await listGameClusters(options);
+  const clusters = await listGameClusters();
   return clusters.find((cluster) => cluster.domain === normalized) ?? null;
+}
+
+export async function getPublicGameCluster(
+  domain: string,
+): Promise<PublicGameCluster> {
+  const cluster = await getGameClusterByDomain(domain);
+  if (!cluster) {
+    throw new ApiError(404, 'CLUSTER_NOT_FOUND', '集群配置不存在。');
+  }
+  return {
+    domain: cluster.domain,
+    name: cluster.name,
+  };
 }
 
 export async function listAdminGameClusters(ctx: Context): Promise<AdminGameCluster[]> {

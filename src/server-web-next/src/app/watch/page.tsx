@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { GameMapViewer } from '@/components/game-map-viewer';
-import { isOptionalAdmin } from '@/lib/admin-users';
 import { getGameMapNames } from '@/lib/game-config';
 import { getDefaultGameServerEndpoint, getGameServerEndpoint } from '@/lib/game-servers';
 import { siteDictionary } from '@/lib/i18n-server';
@@ -20,10 +19,9 @@ export default async function WatchPage({
   searchParams: Promise<WatchSearchParams>;
 }) {
   await connection();
-  const [t, params, includeLocal] = await Promise.all([
+  const [t, params] = await Promise.all([
     siteDictionary(),
     searchParams,
-    isOptionalAdmin(),
   ]);
   let maps: string[];
   try {
@@ -41,7 +39,7 @@ export default async function WatchPage({
 
   let websocketUrl: string | null = null;
   try {
-    websocketUrl = await resolveWatchWebsocketUrl(params, includeLocal);
+    websocketUrl = await resolveWatchWebsocketUrl(params);
   } catch (error) {
     console.error('Unable to configure game watch WebSocket:', error);
   }
@@ -56,7 +54,6 @@ export default async function WatchPage({
 
 async function resolveWatchWebsocketUrl(
   params: WatchSearchParams,
-  includeLocal: boolean,
 ): Promise<string | null> {
   const cluster = firstParam(params.cluster)?.trim();
   const serverParam = firstParam(params.server)?.trim();
@@ -70,7 +67,7 @@ async function resolveWatchWebsocketUrl(
   if (!Number.isInteger(code) || code < 0 || code > 65535) {
     return null;
   }
-  return (await getGameServerEndpoint(code, cluster, { includeLocal })).watchWsUrl;
+  return (await getGameServerEndpoint(code, cluster)).watchWsUrl;
 }
 
 function firstParam(value: string | string[] | undefined): string | undefined {

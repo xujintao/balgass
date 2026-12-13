@@ -1,16 +1,14 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { isOptionalAdmin } from '@/lib/admin-users';
 import { listClusterGameServers, type ClusterGameServers } from '@/lib/game-servers';
 import { siteDictionary, siteLocale } from '@/lib/i18n-server';
 import { itemDictionaries } from '@/lib/item-i18n';
 
 export default async function Home() {
   await connection();
-  const [locale, t, includeLocal] = await Promise.all([
+  const [locale, t] = await Promise.all([
     siteLocale(),
     siteDictionary(),
-    isOptionalAdmin(),
   ]);
   const itemT = itemDictionaries[locale];
   const features = [
@@ -19,7 +17,7 @@ export default async function Home() {
   ];
   let clusters: ClusterGameServers[] | null = null;
   try {
-    clusters = await listClusterGameServers({ includeLocal });
+    clusters = await listClusterGameServers();
   } catch (error) {
     console.error('Unable to load game clusters:', error);
   }

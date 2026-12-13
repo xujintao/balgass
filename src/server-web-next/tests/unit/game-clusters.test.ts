@@ -155,6 +155,7 @@ import {
   GAME_MAP_NAMES_CACHE_TAG,
   getDefaultGameCluster,
   getGameClusterByDomain,
+  getPublicGameCluster,
   ITEM_CATALOG_CACHE_TAG,
   listAdminGameClusters,
   listGameClusters,
@@ -284,7 +285,7 @@ describe('game clusters service', () => {
       'game.r2f2.com',
       'localhost',
     ]);
-    await expect(listPublicGameClusters({ includeLocal: true })).resolves.toEqual([
+    await expect(listPublicGameClusters()).resolves.toEqual([
       {
         domain: 'localhost',
         name: { 'zh-CN': '测试服', en: 'Test', es: 'Pruebas' },
@@ -302,41 +303,51 @@ describe('game clusters service', () => {
     const listed = await listAdminGameClusters(adminCtx);
     expect(listed.map((item) => item.domain)).toEqual(['localhost', 'game.r2f2.com']);
 
-    // Public listing hides local clusters by default and only exposes domain + name
-    await expect(listPublicGameClusters()).resolves.toEqual([
-      {
-        domain: 'game.r2f2.com',
-        name: { 'zh-CN': '国际一服', en: 'Global 1', es: 'Global 1' },
-      },
-    ]);
-    await expect(listPublicGameClusters({ includeLocal: true })).resolves.toEqual([
-      {
-        domain: 'localhost',
-        name: { 'zh-CN': '测试服', en: 'Test', es: 'Pruebas' },
-      },
-      {
-        domain: 'game.r2f2.com',
-        name: { 'zh-CN': '国际一服', en: 'Global 1', es: 'Global 1' },
-      },
-    ]);
-    expect((await listGameClusters()).map((item) => item.domain)).toEqual(['game.r2f2.com']);
-    expect((await listGameClusters({ includeLocal: true })).map((item) => item.domain)).toEqual([
+    // Non-production environments expose local clusters; production hides them
+    expect((await listGameClusters()).map((item) => item.domain)).toEqual([
       'localhost',
       'game.r2f2.com',
     ]);
-
-    // Domain lookup normalizes input and enforces local cluster visibility
     await expect(getGameClusterByDomain('Game.R2F2.com')).resolves.toMatchObject({
       domain: 'game.r2f2.com',
     });
-    await expect(getGameClusterByDomain('localhost')).resolves.toBeNull();
-    await expect(
-      getGameClusterByDomain('LOCALHOST', { includeLocal: true }),
-    ).resolves.toMatchObject({ domain: 'localhost' });
-    await expect(getGameClusterByDomain('https://game.r2f2.com')).rejects.toMatchObject({
+    await expect(getGameClusterByDomain('LOCALHOST')).resolves.toMatchObject({
+      domain: 'localhost',
+    });
+    await expect(getPublicGameCluster('LOCALHOST')).resolves.toEqual({
+      domain: 'localhost',
+      name: { 'zh-CN': '测试服', en: 'Test', es: 'Pruebas' },
+    });
+    await expect(getPublicGameCluster('Game.R2F2.com')).resolves.toEqual({
+      domain: 'game.r2f2.com',
+      name: { 'zh-CN': '国际一服', en: 'Global 1', es: 'Global 1' },
+    });
+    await expect(getPublicGameCluster('missing.r2f2.com')).rejects.toMatchObject({
+      status: 404,
+      code: 'CLUSTER_NOT_FOUND',
+    });
+    await expect(getPublicGameCluster('https://game.r2f2.com')).rejects.toMatchObject({
       status: 400,
       code: 'INVALID_INPUT',
     });
+
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      await expect(listPublicGameClusters()).resolves.toEqual([
+        {
+          domain: 'game.r2f2.com',
+          name: { 'zh-CN': '国际一服', en: 'Global 1', es: 'Global 1' },
+        },
+      ]);
+      expect((await listGameClusters()).map((item) => item.domain)).toEqual(['game.r2f2.com']);
+      await expect(getGameClusterByDomain('localhost')).resolves.toBeNull();
+      await expect(getPublicGameCluster('localhost')).rejects.toMatchObject({
+        status: 404,
+        code: 'CLUSTER_NOT_FOUND',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
 
     await expect(deleteAdminGameCluster(adminCtx, global.id)).resolves.toEqual({
       id: global.id,

@@ -7,16 +7,15 @@ vi.mock('../../src/lib/item-orders', () => ({
 const adminMock = vi.hoisted(() => ({
   list: vi.fn(),
   change: vi.fn(),
-  isOptionalAdmin: vi.fn(),
 }));
 vi.mock('../../src/lib/admin-users', () => ({
   listAdminUsers: adminMock.list,
   changeUserRole: adminMock.change,
-  isOptionalAdmin: adminMock.isOptionalAdmin,
 }));
 const clusterMock = vi.hoisted(() => ({
   getDefault: vi.fn(),
   getByDomain: vi.fn(),
+  getPublic: vi.fn(),
   listPublic: vi.fn(),
   listAll: vi.fn(),
   list: vi.fn(),
@@ -29,6 +28,7 @@ vi.mock('../../src/lib/game-clusters', () => ({
   ITEM_CATALOG_CACHE_TAG: 'item-catalog',
   getDefaultGameCluster: clusterMock.getDefault,
   getGameClusterByDomain: clusterMock.getByDomain,
+  getPublicGameCluster: clusterMock.getPublic,
   listPublicGameClusters: clusterMock.listPublic,
   listGameClusters: clusterMock.listAll,
   listAdminGameClusters: clusterMock.list,
@@ -121,7 +121,6 @@ beforeEach(() => {
   mock.signOut.mockResolvedValue({ error: null });
   adminMock.list.mockResolvedValue({ users: [], page: 1, pageSize: 20, total: 0, totalPages: 0 });
   adminMock.change.mockResolvedValue({ id: 'd6ea38c0-c66a-49cc-a6dc-184ec0279c68', role: 'admin' });
-  adminMock.isOptionalAdmin.mockResolvedValue(false);
 });
 describe('管理员用户 API', () => {
   it('未登录无法获取用户列表或修改角色', async () => {
@@ -623,9 +622,40 @@ describe('认证 API', () => {
     expect(await listRes.json()).toEqual({
       data: [{ domain: 'game.r2f2.com', name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' } }],
     });
-    expect(clusterMock.listPublic).toHaveBeenCalledWith({ includeLocal: false });
+    expect(clusterMock.listPublic).toHaveBeenCalledWith();
 
-    adminMock.isOptionalAdmin.mockResolvedValueOnce(true);
+    clusterMock.getPublic.mockResolvedValueOnce({
+      domain: 'localhost:8080',
+      name: { 'zh-CN': '本地', en: 'Local', es: 'Local' },
+    });
+    const clusterRes = await handle(
+      new Request('http://localhost:3000/api/v1/game/clusters/localhost%3A8080'),
+      'game/clusters/localhost%3A8080',
+    );
+    expect(clusterRes.status).toBe(200);
+    expect(clusterMock.getPublic).toHaveBeenCalledWith('localhost:8080');
+    expect(await clusterRes.json()).toEqual({
+      data: {
+        domain: 'localhost:8080',
+        name: { 'zh-CN': '本地', en: 'Local', es: 'Local' },
+      },
+    });
+
+    const clusterMethodNotAllowed = await handle(
+      new Request('http://localhost:3000/api/v1/game/clusters/localhost', { method: 'POST' }),
+      'game/clusters/localhost',
+    );
+    expect(clusterMethodNotAllowed.status).toBe(405);
+
+    const clusterBadEncoding = await handle(
+      new Request('http://localhost:3000/api/v1/game/clusters/%E0%A4%A'),
+      'game/clusters/%E0%A4%A',
+    );
+    expect(clusterBadEncoding.status).toBe(400);
+    expect(await clusterBadEncoding.json()).toMatchObject({
+      error: { code: 'INVALID_INPUT' },
+    });
+
     clusterMock.getByDomain.mockResolvedValueOnce({
       id: 'local-1',
       name: { 'zh-CN': '本地', en: 'Local', es: 'Local' },
@@ -654,9 +684,7 @@ describe('认证 API', () => {
         'game/clusters/localhost%3A8080/servers',
       );
       expect(localServersRes.status).toBe(200);
-      expect(clusterMock.getByDomain).toHaveBeenCalledWith('localhost:8080', {
-        includeLocal: true,
-      });
+      expect(clusterMock.getByDomain).toHaveBeenCalledWith('localhost:8080');
       expect(await localServersRes.json()).toEqual({
         data: [{ code: 0, name: 'Local-1', percent: 15, nonPvp: true }],
       });

@@ -218,18 +218,16 @@ describe('game server list service', () => {
     );
     vi.stubGlobal('fetch', fetcher);
 
-    await expect(listGameServers('us.r2f2.com', { includeLocal: false })).resolves.toEqual([
+    await expect(listGameServers('us.r2f2.com')).resolves.toEqual([
       { code: 2, name: 'US-1', percent: 50, nonPvp: false },
     ]);
-    expect(clusterMock.getGameClusterByDomain).toHaveBeenCalledWith('us.r2f2.com', {
-      includeLocal: false,
-    });
+    expect(clusterMock.getGameClusterByDomain).toHaveBeenCalledWith('us.r2f2.com');
     expect((fetcher.mock.calls[0][0] as URL).toString()).toBe(
       'https://us.r2f2.com/api/connect/command',
     );
 
     clusterMock.getGameClusterByDomain.mockResolvedValueOnce(null);
-    await expect(listGameServers('localhost', { includeLocal: false })).rejects.toMatchObject({
+    await expect(listGameServers('localhost')).rejects.toMatchObject({
       status: 404,
       code: 'CLUSTER_NOT_FOUND',
     });
@@ -287,7 +285,7 @@ describe('game server list service', () => {
     vi.stubGlobal('fetch', fetcher);
 
     try {
-      await expect(listClusterGameServers({ includeLocal: false })).resolves.toEqual([
+      await expect(listClusterGameServers()).resolves.toEqual([
         {
           cluster: {
             domain: 'game.r2f2.com',
@@ -303,7 +301,7 @@ describe('game server list service', () => {
           servers: null,
         },
       ]);
-      expect(clusterMock.listGameClusters).toHaveBeenCalledWith({ includeLocal: false });
+      expect(clusterMock.listGameClusters).toHaveBeenCalledWith();
     } finally {
       errorSpy.mockRestore();
     }

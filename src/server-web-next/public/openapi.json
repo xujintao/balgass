@@ -155,11 +155,27 @@
     },
     "/game/clusters": {
       "get": {
-        "summary": "List visible game clusters (local clusters are only included for admins)",
+        "summary": "List visible game clusters (local clusters are only included in non-production environments)",
         "operationId": "get_game_clusters",
         "security": [],
         "responses": {
           "200": { "description": "Visible game clusters ordered by creation time", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/PublicGameCluster" } } } } } } },
+          "503": { "description": "CLUSTERS_UNAVAILABLE" }
+        }
+      }
+    },
+    "/game/clusters/{domain}": {
+      "get": {
+        "summary": "Get public metadata for a specific game cluster",
+        "operationId": "get_game_cluster",
+        "security": [],
+        "parameters": [
+          { "name": "domain", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Normalized cluster domain (e.g. game.r2f2.com)" }
+        ],
+        "responses": {
+          "200": { "description": "Public cluster metadata", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "$ref": "#/components/schemas/PublicGameCluster" } } } } } },
+          "400": { "description": "INVALID_INPUT" },
+          "404": { "description": "CLUSTER_NOT_FOUND" },
           "503": { "description": "CLUSTERS_UNAVAILABLE" }
         }
       }

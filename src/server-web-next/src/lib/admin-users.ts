@@ -27,15 +27,6 @@ export async function assertAdmin(ctx: Context) {
     throw new ApiError(403, 'FORBIDDEN', '仅管理员可以访问。');
 }
 
-export async function isOptionalAdmin(request?: Request): Promise<boolean> {
-  try {
-    const ctx = await context(request);
-    return await isAdmin(ctx.user.id);
-  } catch {
-    return false;
-  }
-}
-
 export async function listAdminUsers(ctx: Context, page: number) {
   await assertAdmin(ctx);
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000)

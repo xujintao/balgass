@@ -20,10 +20,11 @@ import { createGameAccount, listGameAccounts } from './game-accounts';
 import { getGameServer, listGameServers } from './game-servers';
 import { listItems, parseItemKind } from './item-catalog';
 import { createOrder, listOrders } from './item-orders';
-import { changeUserRole, isOptionalAdmin, listAdminUsers } from './admin-users';
+import { changeUserRole, listAdminUsers } from './admin-users';
 import {
   createAdminGameCluster,
   deleteAdminGameCluster,
+  getPublicGameCluster,
   listAdminGameClusters,
   listPublicGameClusters,
   updateAdminGameCluster,
@@ -99,7 +100,7 @@ export async function dispatch(request: Request, path: string) {
   const method = request.method;
   const allowed =
     routes[path] ??
-    (/^game\/clusters\/[^/]+\/servers(?:\/\d+)?$/.test(path) ? ['GET'] :
+    (/^game\/clusters\/[^/]+(?:\/servers(?:\/\d+)?)?$/.test(path) ? ['GET'] :
       /^auth\/passkeys\/[0-9a-f-]+$/i.test(path) ? ['DELETE'] :
       /^admin\/users\/[0-9a-f-]+\/role$/i.test(path) ? ['PATCH'] :
       /^admin\/clusters\/[0-9a-f-]+$/i.test(path) ? ['PATCH', 'DELETE'] : undefined);
@@ -123,20 +124,21 @@ export async function dispatch(request: Request, path: string) {
       assertOrigin(request.headers, config().origin);
   }
   if (path === 'game/clusters' && method === 'GET') {
-    return listPublicGameClusters({ includeLocal: await isOptionalAdmin(request) });
+    return listPublicGameClusters();
+  }
+  const clusterMatch = /^game\/clusters\/([^/]+)$/.exec(path);
+  if (clusterMatch && method === 'GET') {
+    return getPublicGameCluster(decodeClusterDomain(clusterMatch[1]));
   }
   const clusterServersMatch = /^game\/clusters\/([^/]+)\/servers$/.exec(path);
   if (clusterServersMatch && method === 'GET') {
-    return listGameServers(decodeClusterDomain(clusterServersMatch[1]), {
-      includeLocal: await isOptionalAdmin(request),
-    });
+    return listGameServers(decodeClusterDomain(clusterServersMatch[1]));
   }
   const clusterServerMatch = /^game\/clusters\/([^/]+)\/servers\/(\d+)$/.exec(path);
   if (clusterServerMatch && method === 'GET') {
     return getGameServer(
       Number(clusterServerMatch[2]),
       decodeClusterDomain(clusterServerMatch[1]),
-      { includeLocal: await isOptionalAdmin(request) },
     );
   }
   const client = supabase();
