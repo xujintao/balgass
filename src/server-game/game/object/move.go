@@ -83,11 +83,28 @@ func (obj *Object) Move(msg *model.MsgMove) {
 	if msg == nil || obj.cannotAct() {
 		return
 	}
-	n := len(msg.Path)
-	if n > 15 {
-		slog.Warn("Move object check",
-			"index", obj.Index, "name", obj.Name, "map", obj.MapNumber, "path_count", n)
+	if msg.X < 0 || msg.X > 255 || msg.Y < 0 || msg.Y > 255 || msg.Dir < 0 || msg.Dir > 7 {
+		slog.Warn("Move invalid coordinates",
+			"index", obj.Index, "name", obj.Name, "map", obj.MapNumber,
+			"x", msg.X, "y", msg.Y, "dir", msg.Dir)
 		return
+	}
+	n := len(msg.Path)
+	if n > 15 || len(msg.Dirs) != n {
+		slog.Warn("Move object check",
+			"index", obj.Index, "name", obj.Name, "map", obj.MapNumber,
+			"path_count", n, "dirs_count", len(msg.Dirs))
+		return
+	}
+	for i := 0; i < n; i++ {
+		if msg.Path[i] == nil ||
+			msg.Path[i].X < 0 || msg.Path[i].X > 255 ||
+			msg.Path[i].Y < 0 || msg.Path[i].Y > 255 ||
+			msg.Dirs[i] < 0 || msg.Dirs[i] > 7 {
+			slog.Warn("Move invalid path step",
+				"index", obj.Index, "name", obj.Name, "step", i)
+			return
+		}
 	}
 	// debug
 	if conf.Server.Debug {

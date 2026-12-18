@@ -128,6 +128,61 @@ func TestWSMarshalJSONFields(t *testing.T) {
 			action:   "GetCharacterListReply",
 			wantKeys: []string{"enable_character_class", "move_cnt", "count", "warehouse_expansion", "character_list"},
 		},
+		{
+			name: "LoadCharacterReply",
+			msg: &model.MsgLoadCharacterReply{
+				X: 125, Y: 125, MapNumber: 0, Dir: 1,
+				Experience: 100, NextExperience: 1000,
+				Strength: 28, Dexterity: 20, Vitality: 25, Energy: 10,
+				Money: 5000,
+			},
+			action:   "LoadCharacterReply",
+			wantKeys: []string{"x", "y", "map_number", "dir", "experience", "next_experience", "strength", "money"},
+		},
+		{
+			name:     "HPReply",
+			msg:      &model.MsgHPReply{Position: -2, HP: 110, SD: 50},
+			action:   "HPReply",
+			wantKeys: []string{"position", "hp", "flag", "sd"},
+		},
+		{
+			name:     "MPReply",
+			msg:      &model.MsgMPReply{Position: -1, MP: 40, AG: 20},
+			action:   "MPReply",
+			wantKeys: []string{"position", "mp", "ag"},
+		},
+		{
+			name:     "MoveReply",
+			msg:      &model.MsgMoveReply{Number: 1001, X: 130, Y: 128, Dir: 3},
+			action:   "MoveReply",
+			wantKeys: []string{"number", "x", "y", "dir"},
+		},
+		{
+			name: "CreateViewportPlayerReply",
+			msg: &model.MsgCreateViewportPlayerReply{
+				Players: []*model.CreateViewportPlayer{
+					{Index: 1001, Name: "Hero", X: 125, Y: 125, Class: 1, Level: 10},
+				},
+			},
+			action:   "CreateViewportPlayerReply",
+			wantKeys: []string{"players"},
+		},
+		{
+			name: "CreateViewportMonsterReply",
+			msg: &model.MsgCreateViewportMonsterReply{
+				Monsters: []*model.CreateViewportMonster{
+					{Index: 10, Class: 249, X: 130, Y: 120, Level: 1},
+				},
+			},
+			action:   "CreateViewportMonsterReply",
+			wantKeys: []string{"monsters"},
+		},
+		{
+			name:     "LogoutReply",
+			msg:      &model.MsgLogoutReply{Flag: 1},
+			action:   "LogoutReply",
+			wantKeys: []string{"flag"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

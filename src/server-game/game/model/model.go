@@ -83,8 +83,8 @@ func (msg *MsgServerRegister) Marshal() ([]byte, error) {
 }
 
 type MsgChat struct {
-	Name string
-	Msg  string
+	Name string `json:"name"`
+	Msg  string `json:"msg"`
 }
 
 func (msg *MsgChat) Unmarshal(buf []byte) error {
@@ -159,7 +159,7 @@ func (msg *MsgWhisperReplyFailed) Marshal() ([]byte, error) {
 }
 
 type MsgWeatherReply struct {
-	Weather int
+	Weather int `json:"weather"`
 }
 
 func (msg *MsgWeatherReply) Marshal() ([]byte, error) {
@@ -169,8 +169,8 @@ func (msg *MsgWeatherReply) Marshal() ([]byte, error) {
 }
 
 type MsgEventStateReply struct {
-	State int
-	Event int
+	State int `json:"state"`
+	Event int `json:"event"`
 }
 
 func (msg *MsgEventStateReply) Marshal() ([]byte, error) {
@@ -178,30 +178,30 @@ func (msg *MsgEventStateReply) Marshal() ([]byte, error) {
 }
 
 type CreateViewportPlayer struct {
-	Index                  int
-	X                      int
-	Y                      int
-	Class                  int
-	ChangeUp               int
-	Inventory              [9]*item.Item
-	Name                   string
-	TX                     int
-	TY                     int
-	Dir                    int
-	PKLevel                int
-	PentagramMainAttribute int
-	MuunItem               int
-	MuunSubItem            int
-	MuunRideItem           int
-	Level                  int
-	MaxHP                  int
-	HP                     int
-	ServerCode             int
-	BuffEffects            []int
+	Index                  int           `json:"index"`
+	X                      int           `json:"x"`
+	Y                      int           `json:"y"`
+	Class                  int           `json:"class"`
+	ChangeUp               int           `json:"change_up"`
+	Inventory              [9]*item.Item `json:"inventory"`
+	Name                   string        `json:"name"`
+	TX                     int           `json:"tx"`
+	TY                     int           `json:"ty"`
+	Dir                    int           `json:"dir"`
+	PKLevel                int           `json:"pk_level"`
+	PentagramMainAttribute int           `json:"pentagram_main_attribute"`
+	MuunItem               int           `json:"muun_item"`
+	MuunSubItem            int           `json:"muun_sub_item"`
+	MuunRideItem           int           `json:"muun_ride_item"`
+	Level                  int           `json:"level"`
+	MaxHP                  int           `json:"max_hp"`
+	HP                     int           `json:"hp"`
+	ServerCode             int           `json:"server_code"`
+	BuffEffects            []int         `json:"buff_effects"`
 }
 
 type MsgCreateViewportPlayerReply struct {
-	Players []*CreateViewportPlayer
+	Players []*CreateViewportPlayer `json:"players"`
 }
 
 func (msg *MsgCreateViewportPlayerReply) Marshal() ([]byte, error) {
@@ -255,23 +255,23 @@ func (msg *MsgCreateViewportPlayerReply) Marshal() ([]byte, error) {
 }
 
 type CreateViewportMonster struct {
-	Index                  int
-	Class                  int
-	X                      int
-	Y                      int
-	TX                     int
-	TY                     int
-	Dir                    int
-	PentagramMainAttribute int
-	Level                  int
-	MaxHP                  int
-	HP                     int
-	BuffEffects            []int
+	Index                  int   `json:"index"`
+	Class                  int   `json:"class"`
+	X                      int   `json:"x"`
+	Y                      int   `json:"y"`
+	TX                     int   `json:"tx"`
+	TY                     int   `json:"ty"`
+	Dir                    int   `json:"dir"`
+	PentagramMainAttribute int   `json:"pentagram_main_attribute"`
+	Level                  int   `json:"level"`
+	MaxHP                  int   `json:"max_hp"`
+	HP                     int   `json:"hp"`
+	BuffEffects            []int `json:"buff_effects"`
 }
 
 // pack(1)
 type MsgCreateViewportMonsterReply struct {
-	Monsters []*CreateViewportMonster
+	Monsters []*CreateViewportMonster `json:"monsters"`
 }
 
 func (msg *MsgCreateViewportMonsterReply) Marshal() ([]byte, error) {
@@ -306,12 +306,12 @@ func (msg *MsgCreateViewportMonsterReply) Marshal() ([]byte, error) {
 }
 
 type DestroyViewport struct {
-	Index int
+	Index int `json:"index"`
 }
 
 // pack(1)
 type MsgDestroyViewportObjectReply struct {
-	Objects []*DestroyViewport
+	Objects []*DestroyViewport `json:"objects"`
 }
 
 func (msg *MsgDestroyViewportObjectReply) Marshal() ([]byte, error) {
@@ -324,16 +324,16 @@ func (msg *MsgDestroyViewportObjectReply) Marshal() ([]byte, error) {
 }
 
 type CreateViewportItem struct {
-	Index   int
-	X       int
-	Y       int
-	Item    *item.Item
-	NewDrop bool
+	Index   int        `json:"index"`
+	X       int        `json:"x"`
+	Y       int        `json:"y"`
+	Item    *item.Item `json:"item"`
+	NewDrop bool       `json:"new_drop"`
 }
 
 // pack(1)
 type MsgCreateViewportItemReply struct {
-	Items []*CreateViewportItem
+	Items []*CreateViewportItem `json:"items"`
 }
 
 func (msg *MsgCreateViewportItemReply) Marshal() ([]byte, error) {
@@ -358,7 +358,7 @@ func (msg *MsgCreateViewportItemReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgDestroyViewportItemReply struct {
-	Items []*DestroyViewport
+	Items []*DestroyViewport `json:"items"`
 }
 
 func (msg *MsgDestroyViewportItemReply) Marshal() ([]byte, error) {
@@ -407,10 +407,10 @@ func (msg *MsgAttack) Unmarshal(buf []byte) error {
 
 // pack(1)
 type MsgAttackDamageReply struct {
-	Target     int
-	Damage     int
-	DamageType int
-	SDDamage   int
+	Target     int `json:"target"`
+	Damage     int `json:"damage"`
+	DamageType int `json:"damage_type"`
+	SDDamage   int `json:"sd_damage"`
 }
 
 func (msg *MsgAttackDamageReply) Marshal() ([]byte, error) {
@@ -424,8 +424,8 @@ func (msg *MsgAttackDamageReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgSetPosition struct {
-	X int
-	Y int
+	X int `json:"x"`
+	Y int `json:"y"`
 }
 
 func (msg *MsgSetPosition) Unmarshal(buf []byte) error {
@@ -449,9 +449,9 @@ func (msg *MsgSetPosition) Unmarshal(buf []byte) error {
 }
 
 type MsgSetPositionReply struct {
-	Number int
-	X      int
-	Y      int
+	Number int `json:"number"`
+	X      int `json:"x"`
+	Y      int `json:"y"`
 }
 
 func (msg *MsgSetPositionReply) Marshal() ([]byte, error) {
@@ -464,9 +464,9 @@ func (msg *MsgSetPositionReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgAttackDieReply struct {
-	Target int
-	Skill  int
-	Killer int
+	Target int `json:"target"`
+	Skill  int `json:"skill"`
+	Killer int `json:"killer"`
 }
 
 func (msg *MsgAttackDieReply) Marshal() ([]byte, error) {
@@ -506,11 +506,11 @@ func (msg *MsgAction) Unmarshal(buf []byte) error {
 
 // pack(1)
 type MsgActionReply struct {
-	Index int
-	Dir   int
+	Index int `json:"index"`
+	Dir   int `json:"dir"`
 	// 18圣盾防御 120攻击 122转向
-	Action int
-	Target int
+	Action int `json:"action"`
+	Target int `json:"target"`
 }
 
 func (msg *MsgActionReply) Marshal() ([]byte, error) {
@@ -676,9 +676,9 @@ func (msg *MsgTeleport) Unmarshal(buf []byte) error {
 }
 
 type MsgEffectStateReply struct {
-	State     int
-	Index     int
-	BuffIndex int
+	State     int `json:"state"`
+	Index     int `json:"index"`
+	BuffIndex int `json:"buff_index"`
 }
 
 func (msg *MsgEffectStateReply) Marshal() ([]byte, error) {
@@ -738,11 +738,11 @@ func (msg *MsgSummonHPReply) Marshal() ([]byte, error) {
 }
 
 type MsgTeleportReply struct {
-	GateNumber int
-	MapNumber  int
-	X          int
-	Y          int
-	Dir        int
+	GateNumber int `json:"gate_number"`
+	MapNumber  int `json:"map_number"`
+	X          int `json:"x"`
+	Y          int `json:"y"`
+	Dir        int `json:"dir"`
 }
 
 func (msg *MsgTeleportReply) Marshal() ([]byte, error) {
@@ -1051,10 +1051,10 @@ func (msg *MsgUseItem) Unmarshal(buf []byte) error {
 
 // pack(1)
 type MsgHPReply struct {
-	Position int // -1=HP -2=maxHP
-	HP       int
-	Flag     int
-	SD       int
+	Position int `json:"position"` // -1=HP -2=maxHP
+	HP       int `json:"hp"`
+	Flag     int `json:"flag"`
+	SD       int `json:"sd"`
 }
 
 func (msg *MsgHPReply) Marshal() ([]byte, error) {
@@ -1068,9 +1068,9 @@ func (msg *MsgHPReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgMPReply struct {
-	Position int // -1=MP -2=maxMP
-	MP       int
-	AG       int
+	Position int `json:"position"` // -1=MP -2=maxMP
+	MP       int `json:"mp"`
+	AG       int `json:"ag"`
 }
 
 func (msg *MsgMPReply) Marshal() ([]byte, error) {
@@ -1345,7 +1345,7 @@ func (msg *MsgMapMove) Unmarshal(buf []byte) error {
 
 type MsgMapMoveReply struct {
 	// 0=success
-	Result int
+	Result int `json:"result"`
 }
 
 func (msg *MsgMapMoveReply) Marshal() ([]byte, error) {
@@ -1371,7 +1371,7 @@ func (msg *MsgExperienceReply) Marshal() ([]byte, error) {
 }
 
 type MsgMuBot struct {
-	Data [257]byte
+	Data [257]byte `json:"data"`
 }
 
 func (msg *MsgMuBot) Unmarshal(buf []byte) error {
@@ -1476,11 +1476,11 @@ func (msg *MsgEnableMuBotReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgMove struct {
-	X    int
-	Y    int
-	Dir  int
-	Dirs []int
-	Path maps.Path
+	X    int       `json:"x"`
+	Y    int       `json:"y"`
+	Dir  int       `json:"dir"`
+	Dirs []int     `json:"dirs"`
+	Path maps.Path `json:"path"`
 }
 
 func (msg *MsgMove) Unmarshal(buf []byte) error {
@@ -1544,10 +1544,10 @@ func (msg *MsgMove) Unmarshal(buf []byte) error {
 
 // pack(1)
 type MsgMoveReply struct {
-	Number int
-	X      int
-	Y      int
-	Dir    int
+	Number int `json:"number"`
+	X      int `json:"x"`
+	Y      int `json:"y"`
+	Dir    int `json:"dir"`
 }
 
 func (msg *MsgMoveReply) Marshal() ([]byte, error) {
@@ -1571,13 +1571,13 @@ func (msg *MsgEnableCharacterClassReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgMiniMapReply struct {
-	ID          int
-	IsNpc       int
-	DisplayType int
-	Type        int
-	X           int
-	Y           int
-	Name        string
+	ID          int    `json:"id"`
+	IsNpc       int    `json:"is_npc"`
+	DisplayType int    `json:"display_type"`
+	Type        int    `json:"type"`
+	X           int    `json:"x"`
+	Y           int    `json:"y"`
+	Name        string `json:"name"`
 }
 
 func (msg *MsgMiniMapReply) Marshal() ([]byte, error) {
@@ -1600,9 +1600,9 @@ func (msg *MsgMiniMapReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgAttackHPReply struct {
-	Target int
-	MaxHP  int
-	HP     int
+	Target int `json:"target"`
+	MaxHP  int `json:"max_hp"`
+	HP     int `json:"hp"`
 }
 
 func (msg *MsgAttackHPReply) Marshal() ([]byte, error) {
@@ -1622,8 +1622,8 @@ func (msg *MsgAttackHPReply) Marshal() ([]byte, error) {
 }
 
 type MsgAttackSpeedReply struct {
-	AttackSpeed int
-	MagicSpeed  int
+	AttackSpeed int `json:"attack_speed"`
+	MagicSpeed  int `json:"magic_speed"`
 }
 
 func (msg *MsgAttackSpeedReply) Marshal() ([]byte, error) {
@@ -1765,7 +1765,7 @@ type MsgSetAccount struct {
 }
 
 type MsgLogout struct {
-	Flag int
+	Flag int `json:"flag"`
 }
 
 func (msg *MsgLogout) Unmarshal(buf []byte) error {
@@ -1780,7 +1780,7 @@ func (msg *MsgLogout) Unmarshal(buf []byte) error {
 }
 
 type MsgLogoutReply struct {
-	Flag int
+	Flag int `json:"flag"`
 }
 
 func (msg *MsgLogoutReply) Marshal() ([]byte, error) {
@@ -2195,8 +2195,8 @@ func (msg *MsgDeleteCharacterReply) Marshal() ([]byte, error) {
 }
 
 type MsgLoadCharacter struct {
-	Name     string
-	Position int
+	Name     string `json:"name"`
+	Position int    `json:"position"`
 }
 
 func (msg *MsgLoadCharacter) Unmarshal(buf []byte) error {
@@ -2225,34 +2225,34 @@ func (msg *MsgLoadCharacter) Unmarshal(buf []byte) error {
 }
 
 type MsgLoadCharacterReply struct {
-	X                  int
-	Y                  int
-	MapNumber          int
-	Dir                int
-	Experience         int
-	NextExperience     int
-	LevelPoint         int
-	Strength           int
-	Dexterity          int
-	Vitality           int
-	Energy             int
-	HP                 int
-	MaxHP              int
-	MP                 int
-	MaxMP              int
-	SD                 int
-	MaxSD              int
-	AG                 int
-	MaxAG              int
-	Money              int
-	PKLevel            int
-	CtlCode            int
-	AddPoint           int
-	MaxAddPoint        int
-	Leadership         int
-	MinusPoint         int
-	MaxMinusPoint      int
-	InventoryExpansion int
+	X                  int `json:"x"`
+	Y                  int `json:"y"`
+	MapNumber          int `json:"map_number"`
+	Dir                int `json:"dir"`
+	Experience         int `json:"experience"`
+	NextExperience     int `json:"next_experience"`
+	LevelPoint         int `json:"level_point"`
+	Strength           int `json:"strength"`
+	Dexterity          int `json:"dexterity"`
+	Vitality           int `json:"vitality"`
+	Energy             int `json:"energy"`
+	HP                 int `json:"hp"`
+	MaxHP              int `json:"max_hp"`
+	MP                 int `json:"mp"`
+	MaxMP              int `json:"max_mp"`
+	SD                 int `json:"sd"`
+	MaxSD              int `json:"max_sd"`
+	AG                 int `json:"ag"`
+	MaxAG              int `json:"max_ag"`
+	Money              int `json:"money"`
+	PKLevel            int `json:"pk_level"`
+	CtlCode            int `json:"ctl_code"`
+	AddPoint           int `json:"add_point"`
+	MaxAddPoint        int `json:"max_add_point"`
+	Leadership         int `json:"leadership"`
+	MinusPoint         int `json:"minus_point"`
+	MaxMinusPoint      int `json:"max_minus_point"`
+	InventoryExpansion int `json:"inventory_expansion"`
 }
 
 func (msg *MsgLoadCharacterReply) Marshal() ([]byte, error) {
@@ -2292,16 +2292,16 @@ func (msg *MsgLoadCharacterReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgReloadCharacterReply struct {
-	X          int
-	Y          int
-	MapNumber  int
-	Dir        int
-	HP         int
-	MP         int
-	SD         int
-	AG         int
-	Experience int
-	Money      int
+	X          int `json:"x"`
+	Y          int `json:"y"`
+	MapNumber  int `json:"map_number"`
+	Dir        int `json:"dir"`
+	HP         int `json:"hp"`
+	MP         int `json:"mp"`
+	SD         int `json:"sd"`
+	AG         int `json:"ag"`
+	Experience int `json:"experience"`
+	Money      int `json:"money"`
 }
 
 func (msg *MsgReloadCharacterReply) Marshal() ([]byte, error) {
@@ -2377,7 +2377,7 @@ func (msg *MsgAddLevelPointReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgItemListReply struct {
-	Items []*item.Item
+	Items []*item.Item `json:"items"`
 }
 
 func (msg *MsgItemListReply) Marshal() ([]byte, error) {
@@ -2402,7 +2402,7 @@ func (msg *MsgItemListReply) Marshal() ([]byte, error) {
 }
 
 type MsgSkillListReply struct {
-	Skills []*skill.Skill
+	Skills []*skill.Skill `json:"skills"`
 }
 
 func (msg *MsgSkillListReply) Marshal() ([]byte, error) {
@@ -2610,9 +2610,9 @@ type MsgMuKeyReply struct {
 }
 
 type MsgServerCMDReply struct {
-	Type int
-	X    int
-	Y    int
+	Type int `json:"type"`
+	X    int `json:"x"`
+	Y    int `json:"y"`
 }
 
 func (msg *MsgServerCMDReply) Marshal() ([]byte, error) {
@@ -2625,14 +2625,14 @@ func (msg *MsgServerCMDReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgMasterDataReply struct {
-	MasterLevel          int
-	MasterExperience     int
-	MasterNextExperience int
-	MasterPoint          int
-	MaxHP                int
-	MaxMP                int
-	MaxSD                int
-	MaxAG                int
+	MasterLevel          int `json:"master_level"`
+	MasterExperience     int `json:"master_experience"`
+	MasterNextExperience int `json:"master_next_experience"`
+	MasterPoint          int `json:"master_point"`
+	MaxHP                int `json:"max_hp"`
+	MaxMP                int `json:"max_mp"`
+	MaxSD                int `json:"max_sd"`
+	MaxAG                int `json:"max_ag"`
 }
 
 func (msg *MsgMasterDataReply) Marshal() ([]byte, error) {
@@ -2688,10 +2688,10 @@ func (msg *MsgLearnMasterSkill) Unmarshal(buf []byte) error {
 }
 
 type MsgMasterSkill struct {
-	MasterSkillUIIndex   int
-	MasterSkillLevel     int
-	MasterSkillCurValue  float32
-	MasterSkillNextValue float32
+	MasterSkillUIIndex   int     `json:"master_skill_ui_index"`
+	MasterSkillLevel     int     `json:"master_skill_level"`
+	MasterSkillCurValue  float32 `json:"master_skill_cur_value"`
+	MasterSkillNextValue float32 `json:"master_skill_next_value"`
 }
 
 type MsgLearnMasterSkillReply struct {
@@ -2714,7 +2714,7 @@ func (msg *MsgLearnMasterSkillReply) Marshal() ([]byte, error) {
 }
 
 type MsgMasterSkillListReply struct {
-	Skills []*MsgMasterSkill
+	Skills []*MsgMasterSkill `json:"skills"`
 }
 
 func (msg *MsgMasterSkillListReply) Marshal() ([]byte, error) {
