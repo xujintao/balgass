@@ -324,14 +324,6 @@ func (m *setManager) getSetOption(setIndex, optionIndex int) SetOption {
 	return set.options[optionIndex]
 }
 
-func (m *setManager) getSetOptionCount(setIndex int) int {
-	set := m.sets[setIndex]
-	if set == nil {
-		return 0
-	}
-	return set.count
-}
-
 type setItemCounts struct {
 	sets       []setItemCount
 	sameWeapon int
@@ -347,12 +339,8 @@ func (m *setManager) ApplySetItemOption(inventory *Inventory, apply func(ItemSet
 	if inventory == nil || apply == nil {
 		return
 	}
-	var counts setItemCounts
-	for position, it := range inventory.WearingItems() {
-		m.countSetItem(&counts, position, it)
-	}
 	var option ItemSetOption
-	for _, setItem := range counts.sets {
+	for _, setItem := range m.countWearingSets(inventory) {
 		if setItem.count < 2 {
 			continue
 		}
@@ -360,17 +348,44 @@ func (m *setManager) ApplySetItemOption(inventory *Inventory, apply func(ItemSet
 			setOption := m.getSetOption(setItem.index, i)
 			m.applySetItemOption(setOption, &option)
 		}
-		if setItem.count > m.getSetOptionCount(setItem.index) {
-			set := m.sets[setItem.index]
-			if set == nil {
-				continue
-			}
+		if set := m.fullSet(setItem); set != nil {
 			for _, setOption := range set.fullOptions {
 				m.applySetItemOption(setOption, &option)
 			}
 		}
 	}
 	apply(option)
+}
+
+func (m *setManager) IsFullSet(inventory *Inventory) bool {
+	if inventory == nil {
+		return false
+	}
+	for _, setItem := range m.countWearingSets(inventory) {
+		if m.fullSet(setItem) != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *setManager) countWearingSets(inventory *Inventory) []setItemCount {
+	var counts setItemCounts
+	for position, it := range inventory.WearingItems() {
+		m.countSetItem(&counts, position, it)
+	}
+	return counts.sets
+}
+
+func (m *setManager) fullSet(setItem setItemCount) *set {
+	if setItem.count < 2 || setItem.index < 0 || setItem.index >= len(m.sets) {
+		return nil
+	}
+	set := m.sets[setItem.index]
+	if set == nil || setItem.count <= set.count {
+		return nil
+	}
+	return set
 }
 
 func (m *setManager) countSetItem(counts *setItemCounts, position int, it *Item) {

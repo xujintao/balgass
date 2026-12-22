@@ -198,6 +198,7 @@ type CreateViewportPlayer struct {
 	HP                     int           `json:"hp"`
 	ServerCode             int           `json:"server_code"`
 	BuffEffects            []int         `json:"buff_effects"`
+	FullSet                bool          `json:"full_set"`
 }
 
 type MsgCreateViewportPlayerReply struct {
@@ -215,6 +216,9 @@ func (msg *MsgCreateViewportPlayerReply) Marshal() ([]byte, error) {
 		bw.WriteByte(byte(player.X))
 		bw.WriteByte(byte(player.Y))
 		chars := MakeCharacterFrame(player.Class, player.ChangeUp, player.Inventory)
+		if player.FullSet {
+			chars[11] |= 0x01
+		}
 		bw.Write(chars[:])
 		gbk, err := simplifiedchinese.GBK.NewEncoder().String(player.Name)
 		if err != nil {

@@ -95,4 +95,11 @@ func TestSetManagerCountsWornItemsAndAppliesEffects(t *testing.T) {
 	if option != want {
 		t.Fatalf("set options = %+v, want %+v", option, want)
 	}
+	if !manager.IsFullSet(&inventory) {
+		t.Fatalf("IsFullSet = false, want true for completed +0 set")
+	}
+	items[3] = nil
+	if manager.IsFullSet(&inventory) {
+		t.Fatalf("IsFullSet = true, want false after removing one set piece")
+	}
 }

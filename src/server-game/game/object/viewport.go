@@ -300,6 +300,7 @@ func (obj *Object) createViewport() {
 						HP:                     tobj.HP,
 						ServerCode:             0,
 						BuffEffects:            tobj.activeBuffIndexes(),
+						FullSet:                item.SetManager.IsFullSet(tobj.GetInventory()),
 					}
 					viewportPlayerReply.Players = append(viewportPlayerReply.Players, &p)
 				case ObjectTypeMonster, ObjectTypeNPC:
@@ -544,6 +545,7 @@ func (obj *Object) PushSelfViewport() {
 			MaxHP:                  obj.MaxHP,
 			HP:                     obj.HP,
 			ServerCode:             0,
+			FullSet:                item.SetManager.IsFullSet(obj.GetInventory()),
 		}},
 	})
 }

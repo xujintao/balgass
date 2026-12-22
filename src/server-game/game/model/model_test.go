@@ -59,6 +59,31 @@ func TestViewportPlayerRideItemProtocol(t *testing.T) {
 	}
 }
 
+func TestViewportPlayerFullSetProtocol(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		fullSet bool
+		wantBit byte
+	}{
+		{name: "without full set", fullSet: false, wantBit: 0x00},
+		{name: "with full set", fullSet: true, wantBit: 0x01},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			reply := MsgCreateViewportPlayerReply{
+				Players: []*CreateViewportPlayer{{FullSet: tc.fullSet}},
+			}
+			data, err := reply.Marshal()
+			if err != nil {
+				t.Fatal(err)
+			}
+			// count(1) + index(2) + x(1) + y(1) + chars[11] => offset 16
+			if got := data[16] & 0x01; got != tc.wantBit {
+				t.Fatalf("chars[11] & 0x01 = %#x, want %#x", got, tc.wantBit)
+			}
+		})
+	}
+}
+
 func TestMasterSkillRepliesMarshalFloatBits(t *testing.T) {
 	reply := MsgLearnMasterSkillReply{
 		MsgMasterSkill: MsgMasterSkill{

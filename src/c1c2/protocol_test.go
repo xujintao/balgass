@@ -11,7 +11,7 @@ import (
 	"github.com/xujintao/balgass/src/c1c2/xor"
 )
 
-// buildClientFrame simulates the exact client C2S pipeline from main-exe/network/packet.go:
+// buildClientFrame simulates the exact client C2S pipeline from src/client-main-exe/network/packet.go:
 //   1. Write C1/C2 header + opcode + payload
 //   2. XOR32 payload (if needxor)
 //   3. PacketTwister.Twist(opcode, payload) (if needxor)
