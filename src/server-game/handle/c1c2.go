@@ -109,7 +109,7 @@ func (h *c1c2Handle) Handle(ctx context.Context, req *c1c2.Request) {
 		slog.Error("Unmarshal", "err", err, "msg", msg.String())
 		return
 	}
-	game.Game.PlayerActionAuth(id, api.action, msg.Interface(), api.policy)
+	game.Game.PlayerAction(id, api.action, msg.Interface())
 }
 
 func (h *c1c2Handle) marshal(id int, msg any) (*c1c2.Response, error) {
@@ -206,7 +206,6 @@ func (h *c1c2Handle) OnClose(ctx context.Context) {
 type apiIn struct {
 	id     int
 	enc    bool
-	policy game.PlayerActionPolicy
 	code   int
 	action string
 	msg    any
@@ -222,51 +221,51 @@ type apiOut struct {
 }
 
 var apiIns = [...]*apiIn{
-	{0, false, game.PlayPhase, 0x00, "Chat", (*model.MsgChat)(nil)},
-	{0, false, game.PlayPhase, 0x02, "Whisper", (*model.MsgWhisper)(nil)},
-	{0, false, game.ConnPhase, 0x0E00, "KeepLive", (*model.MsgKeepLive)(nil)},
-	{0, false, game.PlayPhase, 0x18, "Action", (*model.MsgAction)(nil)},
-	{0, false, game.PlayPhase, 0x19, "UseSkill", (*model.MsgUseSkill)(nil)},
-	{0, false, game.PlayPhase, 0x1C, "Teleport", (*model.MsgTeleport)(nil)},
-	{0, false, game.PlayPhase, 0x1D, "UseSkillAttackMultiTarget", (*model.MsgUseSkillAttackMultiTarget)(nil)},
-	{0, false, game.PlayPhase, 0x1E, "UseSkillDuration", (*model.MsgUseSkillDuration)(nil)},
-	{0, false, game.PlayPhase, 0x22, "PickItem", (*model.MsgPickItem)(nil)},
-	{0, false, game.PlayPhase, 0x23, "DropItem", (*model.MsgDropItem)(nil)},
-	{0, false, game.PlayPhase, 0x24, "MoveItem", (*model.MsgMoveItem)(nil)},
-	{0, false, game.PlayPhase, 0x26, "UseItem", (*model.MsgUseItem)(nil)},
-	{0, false, game.PlayPhase, 0x30, "Talk", (*model.MsgTalk)(nil)},
-	{0, false, game.PlayPhase, 0x31, "CloseTalkWindow", (*model.MsgEmpty)(nil)},
-	{0, false, game.PlayPhase, 0x32, "BuyItem", (*model.MsgBuyItem)(nil)},
-	{0, false, game.PlayPhase, 0x33, "SellItem", (*model.MsgSellItem)(nil)},
-	{0, false, game.PlayPhase, 0x34, "RepairItem", (*model.MsgRepairItem)(nil)},
-	{0, false, game.PlayPhase, 0x4E11, "MuunSystem", (*model.MsgMuunSystem)(nil)},
-	{0, false, game.PlayPhase, 0x82, "CloseWarehouseWindow", (*model.MsgEmpty)(nil)},
-	{0, false, game.PlayPhase, 0x86, "MixItems", (*model.MsgMixItems)(nil)},
-	{0, false, game.PlayPhase, 0x87, "CloseChaosBox", (*model.MsgEmpty)(nil)},
-	{0, false, game.PlayPhase, 0x8E02, "MapMove", (*model.MsgMapMove)(nil)},
-	{0, false, game.PlayPhase, 0xAE, "DefineMuBot", (*model.MsgDefineMuBot)(nil)},
-	{0, false, game.PlayPhase, 0xBF20, "UsePet", (*model.MsgUsePet)(nil)},
-	{0, false, game.PlayPhase, 0xBF51, "EnableMuBot", (*model.MsgEnableMuBot)(nil)},
-	{0, false, game.PlayPhase, 0xD7, "Move", (*model.MsgMove)(nil)},
-	{0, false, game.PlayPhase, 0xD9, "Attack", (*model.MsgAttack)(nil)},
-	{0, false, game.PlayPhase, 0xDA, "SetPosition", (*model.MsgSetPosition)(nil)},
-	{0, false, game.PlayPhase, 0xE701, "StartPartyNumberPosition", (*model.MsgEmpty)(nil)},
-	{0, false, game.PlayPhase, 0xE702, "StopPartyNumberPosition", (*model.MsgEmpty)(nil)},
-	{0, false, game.SignPhase, 0xF101, "Login", (*model.MsgLogin)(nil)},
-	{0, false, game.PlayPhase, 0xF102, "Logout", (*model.MsgLogout)(nil)},
-	{0, false, game.PlayPhase, 0xF103, "Hack", (*model.MsgHack)(nil)},
-	{0, false, game.AcctPhase, 0xF300, "GetCharacterList", (*model.MsgEmpty)(nil)},
-	{0, false, game.AcctPhase, 0xF301, "CreateCharacter", (*model.MsgCreateCharacter)(nil)},
-	{0, false, game.AcctPhase, 0xF302, "DeleteCharacter", (*model.MsgDeleteCharacter)(nil)},
-	{0, false, game.AcctPhase, 0xF303, "LoadCharacter", (*model.MsgLoadCharacter)(nil)},
-	{0, false, game.PlayPhase, 0xF306, "AddLevelPoint", (*model.MsgAddLevelPoint)(nil)},
-	{0, false, game.PlayPhase, 0xF312, "MapDataLoadingOK", (*model.MsgEmpty)(nil)},
-	{0, false, game.AcctPhase, 0xF315, "CheckCharacter", (*model.MsgCheckCharacter)(nil)},
-	{0, false, game.PlayPhase, 0xF326, "BattleCoreNotice", (*model.MsgEmpty)(nil)},
-	{0, false, game.PlayPhase, 0xF330, "DefineMuKey", (*model.MsgDefineMuKey)(nil)},
-	{0, false, game.PlayPhase, 0xF352, "LearnMasterSkill", (*model.MsgLearnMasterSkill)(nil)},
-	{0, false, game.PlayPhase, 0xF631, "AddShadowPhantomBuff", (*model.MsgEmpty)(nil)},
-	{0, false, game.PlayPhase, 0xFFFF, "Test", (*model.MsgTest)(nil)},
+	{0, false, 0x00, "Chat", (*model.MsgChat)(nil)},
+	{0, false, 0x02, "Whisper", (*model.MsgWhisper)(nil)},
+	{0, false, 0x0E00, "KeepLive", (*model.MsgKeepLive)(nil)},
+	{0, false, 0x18, "Action", (*model.MsgAction)(nil)},
+	{0, false, 0x19, "UseSkill", (*model.MsgUseSkill)(nil)},
+	{0, false, 0x1C, "Teleport", (*model.MsgTeleport)(nil)},
+	{0, false, 0x1D, "UseSkillAttackMultiTarget", (*model.MsgUseSkillAttackMultiTarget)(nil)},
+	{0, false, 0x1E, "UseSkillDuration", (*model.MsgUseSkillDuration)(nil)},
+	{0, false, 0x22, "PickItem", (*model.MsgPickItem)(nil)},
+	{0, false, 0x23, "DropItem", (*model.MsgDropItem)(nil)},
+	{0, false, 0x24, "MoveItem", (*model.MsgMoveItem)(nil)},
+	{0, false, 0x26, "UseItem", (*model.MsgUseItem)(nil)},
+	{0, false, 0x30, "Talk", (*model.MsgTalk)(nil)},
+	{0, false, 0x31, "CloseTalkWindow", (*model.MsgEmpty)(nil)},
+	{0, false, 0x32, "BuyItem", (*model.MsgBuyItem)(nil)},
+	{0, false, 0x33, "SellItem", (*model.MsgSellItem)(nil)},
+	{0, false, 0x34, "RepairItem", (*model.MsgRepairItem)(nil)},
+	{0, false, 0x4E11, "MuunSystem", (*model.MsgMuunSystem)(nil)},
+	{0, false, 0x82, "CloseWarehouseWindow", (*model.MsgEmpty)(nil)},
+	{0, false, 0x86, "MixItems", (*model.MsgMixItems)(nil)},
+	{0, false, 0x87, "CloseChaosBox", (*model.MsgEmpty)(nil)},
+	{0, false, 0x8E02, "MapMove", (*model.MsgMapMove)(nil)},
+	{0, false, 0xAE, "DefineMuBot", (*model.MsgDefineMuBot)(nil)},
+	{0, false, 0xBF20, "UsePet", (*model.MsgUsePet)(nil)},
+	{0, false, 0xBF51, "EnableMuBot", (*model.MsgEnableMuBot)(nil)},
+	{0, false, 0xD7, "Move", (*model.MsgMove)(nil)},
+	{0, false, 0xD9, "Attack", (*model.MsgAttack)(nil)},
+	{0, false, 0xDA, "SetPosition", (*model.MsgSetPosition)(nil)},
+	{0, false, 0xE701, "StartPartyNumberPosition", (*model.MsgEmpty)(nil)},
+	{0, false, 0xE702, "StopPartyNumberPosition", (*model.MsgEmpty)(nil)},
+	{0, false, 0xF101, "Login", (*model.MsgLogin)(nil)},
+	{0, false, 0xF102, "Logout", (*model.MsgLogout)(nil)},
+	{0, false, 0xF103, "Hack", (*model.MsgHack)(nil)},
+	{0, false, 0xF300, "GetCharacterList", (*model.MsgEmpty)(nil)},
+	{0, false, 0xF301, "CreateCharacter", (*model.MsgCreateCharacter)(nil)},
+	{0, false, 0xF302, "DeleteCharacter", (*model.MsgDeleteCharacter)(nil)},
+	{0, false, 0xF303, "LoadCharacter", (*model.MsgLoadCharacter)(nil)},
+	{0, false, 0xF306, "AddLevelPoint", (*model.MsgAddLevelPoint)(nil)},
+	{0, false, 0xF312, "MapDataLoadingOK", (*model.MsgEmpty)(nil)},
+	{0, false, 0xF315, "CheckCharacter", (*model.MsgCheckCharacter)(nil)},
+	{0, false, 0xF326, "BattleCoreNotice", (*model.MsgEmpty)(nil)},
+	{0, false, 0xF330, "DefineMuKey", (*model.MsgDefineMuKey)(nil)},
+	{0, false, 0xF352, "LearnMasterSkill", (*model.MsgLearnMasterSkill)(nil)},
+	{0, false, 0xF631, "AddShadowPhantomBuff", (*model.MsgEmpty)(nil)},
+	{0, false, 0xFFFF, "Test", (*model.MsgTest)(nil)},
 }
 
 var apiOuts = [...]*apiOut{

@@ -857,23 +857,42 @@ func (p *Player) Login(msg *model.MsgLogin) {
 // }
 
 func (p *Player) Logout(msg *model.MsgLogout) {
-	p.closeChaosBox()
-	maps.MapManager.ClearMapAttrStand(p.MapNumber, p.TX, p.TY)
 	defer p.Push(&model.MsgLogoutReply{Flag: msg.Flag})
 	switch msg.Flag {
 	case 0: // close game
+		p.leaveWorld()
+		p.clearAccount()
+		p.ConnectState = object.ConnectStateConnected
 	case 1: // back to pick character
 		// offline to login state
+		p.leaveWorld()
 		p.ConnectState = object.ConnectStateLogged
-		p.saveCharacter()
-		p.Reset()
-		p.pet = nil
 	case 2: // back to pick server
 		// offline to init state.
 		// Do not close connection
+		p.leaveWorld()
+		p.clearAccount()
+		p.ConnectState = object.ConnectStateConnected
 	default:
 		slog.Error("Logout", "flag", msg.Flag, "player", p.Name)
 	}
+}
+
+func (p *Player) leaveWorld() {
+	p.closeChaosBox()
+	if p.ConnectState == object.ConnectStatePlaying {
+		maps.MapManager.ClearMapAttrStand(p.MapNumber, p.TX, p.TY)
+	}
+	p.saveCharacter()
+	p.Reset()
+	p.pet = nil
+}
+
+func (p *Player) clearAccount() {
+	p.accountID = 0
+	p.accountName = ""
+	p.accountPassword = ""
+	p.warehouseExpansion = 0
 }
 
 func (p *Player) GetCharacterList(msg *model.MsgEmpty) {

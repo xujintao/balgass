@@ -178,6 +178,12 @@ func TestWSMarshalJSONFields(t *testing.T) {
 			wantKeys: []string{"monsters"},
 		},
 		{
+			name:     "ActionReply",
+			msg:      &model.MsgActionReply{Index: 1001, Dir: 3, Action: 122, Target: 0},
+			action:   "ActionReply",
+			wantKeys: []string{"index", "dir", "action", "target"},
+		},
+		{
 			name:     "LogoutReply",
 			msg:      &model.MsgLogoutReply{Flag: 1},
 			action:   "LogoutReply",
@@ -207,6 +213,19 @@ func TestWSMarshalJSONFields(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestWSActionInputRegistration(t *testing.T) {
+	if _, ok := WSHandle.wsIns["Action"]; !ok {
+		t.Fatal("Action is not registered in WSHandle.wsIns")
+	}
+	var msg model.MsgAction
+	if err := json.Unmarshal([]byte(`{"dir":3,"action":122}`), &msg); err != nil {
+		t.Fatalf("unmarshal MsgAction: %v", err)
+	}
+	if msg.Dir != 3 || msg.Action != 122 {
+		t.Fatalf("MsgAction = %+v, want {Dir:3 Action:122}", msg)
 	}
 }
 
@@ -292,5 +311,23 @@ func TestWSPlayerLoginAndCharacterList(t *testing.T) {
 	listEvt := waitWSEvent(t, conn.events, "GetCharacterListReply")
 	if _, ok := listEvt["out"].(map[string]any)["character_list"]; !ok {
 		t.Fatalf("GetCharacterListReply missing character_list: %v", listEvt)
+	}
+
+	// Logout back to server select from character select (ConnectStateLogged)
+	if err := WSHandle.Handle(id, "Logout", []byte(`{"flag":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	logoutEvt := waitWSEvent(t, conn.events, "LogoutReply")
+	if logoutEvt["out"].(map[string]any)["flag"] != float64(2) {
+		t.Fatalf("LogoutReply = %v, want flag=2", logoutEvt)
+	}
+
+	// Re-login on the same connection after returning to connected state
+	if err := WSHandle.Handle(id, "Login", okLogin); err != nil {
+		t.Fatal(err)
+	}
+	reLoginOK := waitWSEvent(t, conn.events, "LoginReply")
+	if reLoginOK["out"].(map[string]any)["result"] != float64(1) {
+		t.Fatalf("re-login LoginReply = %v, want result=1", reLoginOK)
 	}
 }

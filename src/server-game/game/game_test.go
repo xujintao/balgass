@@ -70,49 +70,85 @@ func TestGame(t *testing.T) {
 func TestPlayerActionPolicyAllow(t *testing.T) {
 	tests := []struct {
 		name   string
-		policy PlayerActionPolicy
+		policy playerActionPolicy
 		state  object.ConnectState
 		want   bool
 	}{
 		{
-			name:   "connection command allows connected state",
-			policy: ConnPhase,
+			name:   "all phases command allows connected state",
+			policy: signPhase | charPhase | playPhase,
 			state:  object.ConnectStateConnected,
 			want:   true,
 		},
 		{
-			name:   "login command rejects logged state",
-			policy: SignPhase,
-			state:  object.ConnectStateLogged,
-			want:   false,
-		},
-		{
-			name:   "account command rejects connected state",
-			policy: AcctPhase,
-			state:  object.ConnectStateConnected,
-			want:   false,
-		},
-		{
-			name:   "account command allows logged state",
-			policy: AcctPhase,
+			name:   "all phases command allows logged state",
+			policy: signPhase | charPhase | playPhase,
 			state:  object.ConnectStateLogged,
 			want:   true,
 		},
 		{
-			name:   "account command rejects playing state",
-			policy: AcctPhase,
+			name:   "all phases command allows playing state",
+			policy: signPhase | charPhase | playPhase,
+			state:  object.ConnectStatePlaying,
+			want:   true,
+		},
+		{
+			name:   "sign command allows connected state",
+			policy: signPhase,
+			state:  object.ConnectStateConnected,
+			want:   true,
+		},
+		{
+			name:   "sign command rejects logged state",
+			policy: signPhase,
+			state:  object.ConnectStateLogged,
+			want:   false,
+		},
+		{
+			name:   "char command rejects connected state",
+			policy: charPhase,
+			state:  object.ConnectStateConnected,
+			want:   false,
+		},
+		{
+			name:   "char command allows logged state",
+			policy: charPhase,
+			state:  object.ConnectStateLogged,
+			want:   true,
+		},
+		{
+			name:   "char command rejects playing state",
+			policy: charPhase,
 			state:  object.ConnectStatePlaying,
 			want:   false,
 		},
 		{
+			name:   "logout command rejects connected state",
+			policy: charPhase | playPhase,
+			state:  object.ConnectStateConnected,
+			want:   false,
+		},
+		{
+			name:   "logout command allows logged state",
+			policy: charPhase | playPhase,
+			state:  object.ConnectStateLogged,
+			want:   true,
+		},
+		{
+			name:   "logout command allows playing state",
+			policy: charPhase | playPhase,
+			state:  object.ConnectStatePlaying,
+			want:   true,
+		},
+		{
 			name:   "world command rejects logged state",
-			policy: PlayPhase,
+			policy: playPhase,
 			state:  object.ConnectStateLogged,
 			want:   false,
 		},
 		{
 			name:   "world command allows playing state",
-			policy: PlayPhase,
+			policy: playPhase,
 			state:  object.ConnectStatePlaying,
 			want:   true,
 		},
@@ -120,10 +156,25 @@ func TestPlayerActionPolicyAllow(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.policy.Allow(tt.state); got != tt.want {
-				t.Fatalf("Allow(%v) = %v, want %v", tt.state, got, tt.want)
+			if got := tt.policy.allow(tt.state); got != tt.want {
+				t.Fatalf("allow(%v) = %v, want %v", tt.state, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestPlayerActionPolicies(t *testing.T) {
+	if len(playerActionPolicies) == 0 {
+		t.Fatal("playerActionPolicies should not be empty")
+	}
+	objType := reflect.TypeOf((*object.Object)(nil))
+	for action, policy := range playerActionPolicies {
+		if policy == 0 {
+			t.Fatalf("action %q has empty policy", action)
+		}
+		if _, ok := objType.MethodByName(action); !ok {
+			t.Fatalf("action %q has policy %s but no matching method on *object.Object", action, policy)
+		}
 	}
 }
 
@@ -142,43 +193,13 @@ func TestPlayerActionAuth(t *testing.T) {
 	}
 	defer Game.PlayerCloseConn(id)
 
-	msg := model.MsgTest{}
-	Game.PlayerActionAuth(id, "Test", &msg, PlayPhase)
-	select {
-	case <-ctx.Done():
-		t.Fatal("connected player should not pass PlayPhase")
-	case <-time.After(50 * time.Millisecond):
-	}
-
-	Game.PlayerActionAuth(id, "Test", &msg, ConnPhase)
+	Game.PlayerAction(id, "MissingPolicy", &model.MsgEmpty{})
+	Game.PlayerAction(id, "Logout", &model.MsgLogout{Flag: 2})
+	Game.PlayerAction(id, "Test", &model.MsgTest{})
 	select {
 	case <-ctx.Done():
 	case <-time.After(time.Second):
-		t.Fatal("connected player should pass ConnPhase")
-	}
-}
-
-func TestPlayerActionWithoutPolicy(t *testing.T) {
-	defer startGameWithoutFixture(t)()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	conn := conn{
-		t:      t,
-		cancel: cancel,
-	}
-	id, err := Game.PlayerConn(&conn)
-	if err != nil {
-		t.Error(err)
-		return
-	}
-	defer Game.PlayerCloseConn(id)
-
-	msg := model.MsgTest{}
-	Game.PlayerAction(id, "Test", &msg)
-	select {
-	case <-ctx.Done():
-	case <-time.After(time.Second):
-		t.Fatal("internal player action should be trusted without policy")
+		t.Fatal("connected player should pass Test after rejecting unauthorized actions")
 	}
 }
 

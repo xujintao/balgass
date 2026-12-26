@@ -174,7 +174,7 @@ func (h *wsHandle) Handle(id int, action string, data []byte) error {
 	if err := json.Unmarshal(data, msg); err != nil {
 		return fmt.Errorf("invalid %s payload: %w", action, err)
 	}
-	game.Game.PlayerActionAuth(id, api.action, msg, api.policy)
+	game.Game.PlayerAction(id, api.action, msg)
 	return nil
 }
 
@@ -192,7 +192,6 @@ func (h *wsHandle) marshal(msg any) (map[string]any, error) {
 }
 
 type wsIn struct {
-	policy game.PlayerActionPolicy
 	action string
 	msg    any
 }
@@ -203,14 +202,15 @@ type wsOut struct {
 }
 
 var wsIns = [...]*wsIn{
-	{game.ConnPhase, "KeepLive", (*model.MsgKeepLive)(nil)},
-	{game.SignPhase, "Login", (*model.MsgLogin)(nil)},
-	{game.AcctPhase, "GetCharacterList", (*model.MsgEmpty)(nil)},
-	{game.AcctPhase, "LoadCharacter", (*model.MsgLoadCharacter)(nil)},
-	{game.PlayPhase, "MapDataLoadingOK", (*model.MsgEmpty)(nil)},
-	{game.PlayPhase, "Move", (*model.MsgMove)(nil)},
-	{game.PlayPhase, "SetPosition", (*model.MsgSetPosition)(nil)},
-	{game.PlayPhase, "Logout", (*model.MsgLogout)(nil)},
+	{"KeepLive", (*model.MsgKeepLive)(nil)},
+	{"Login", (*model.MsgLogin)(nil)},
+	{"Logout", (*model.MsgLogout)(nil)},
+	{"GetCharacterList", (*model.MsgEmpty)(nil)},
+	{"LoadCharacter", (*model.MsgLoadCharacter)(nil)},
+	{"MapDataLoadingOK", (*model.MsgEmpty)(nil)},
+	{"Move", (*model.MsgMove)(nil)},
+	{"SetPosition", (*model.MsgSetPosition)(nil)},
+	{"Action", (*model.MsgAction)(nil)},
 }
 
 var wsOuts = [...]*wsOut{

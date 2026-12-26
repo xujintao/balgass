@@ -1152,3 +1152,107 @@ func TestExcellentContributionsUseCurrentAttributes(t *testing.T) {
 		t.Fatalf("excellent rates, speeds and recovery = %d/%d, %d/%d, %d, %g", p.criticalAttackRate, p.excellentAttackRate, p.AttackSpeed, p.magicSpeed, p.ignoreDefenseRate, p.monsterDieGetHP)
 	}
 }
+
+func TestLogoutFromCharacterSelectAndWorld(t *testing.T) {
+	t.Run("character select to server select preserves map 0,0 stand attr", func(t *testing.T) {
+		p := newItemTestPlayer()
+		p.ConnectState = object.ConnectStateLogged
+		p.accountID = 42
+		p.accountName = "tester"
+		p.accountPassword = "secret"
+		p.warehouseExpansion = 1
+
+		maps.MapManager.SetMapAttrStand(0, 0, 0)
+		t.Cleanup(func() {
+			maps.MapManager.ClearMapAttrStand(0, 0, 0)
+		})
+
+		p.Logout(&model.MsgLogout{Flag: 2})
+
+		if p.ConnectState != object.ConnectStateConnected {
+			t.Fatalf("ConnectState = %v, want ConnectStateConnected", p.ConnectState)
+		}
+		if p.accountID != 0 || p.accountName != "" || p.accountPassword != "" || p.warehouseExpansion != 0 {
+			t.Fatalf("account fields not cleared: id=%d name=%q expand=%d", p.accountID, p.accountName, p.warehouseExpansion)
+		}
+		if maps.MapManager.GetMapAttr(0, 0, 0)&2 == 0 {
+			t.Fatal("Logout in ConnectStateLogged unexpectedly cleared map (0,0) stand attr")
+		}
+		msgs := itemTestMessages(p)
+		if len(msgs) != 1 {
+			t.Fatalf("messages count = %d, want 1", len(msgs))
+		}
+		reply, ok := msgs[0].(*model.MsgLogoutReply)
+		if !ok || reply.Flag != 2 {
+			t.Fatalf("reply = %#v, want MsgLogoutReply{Flag:2}", msgs[0])
+		}
+	})
+
+	t.Run("world to character select keeps account and clears stand attr", func(t *testing.T) {
+		tx, ty := findItemTestMapPosition(t)
+		p := newItemTestPlayer()
+		p.ConnectState = object.ConnectStatePlaying
+		p.accountID = 42
+		p.accountName = "tester"
+		p.MapNumber = 0
+		p.TX, p.TY = tx, ty
+		maps.MapManager.SetMapAttrStand(0, tx, ty)
+		t.Cleanup(func() {
+			maps.MapManager.ClearMapAttrStand(0, tx, ty)
+		})
+
+		p.Logout(&model.MsgLogout{Flag: 1})
+
+		if p.ConnectState != object.ConnectStateLogged {
+			t.Fatalf("ConnectState = %v, want ConnectStateLogged", p.ConnectState)
+		}
+		if p.accountID != 42 || p.accountName != "tester" {
+			t.Fatalf("account fields unexpectedly cleared: id=%d name=%q", p.accountID, p.accountName)
+		}
+		if maps.MapManager.GetMapAttr(0, tx, ty)&2 != 0 {
+			t.Fatal("Logout(flag=1) in playing state did not clear stand attr")
+		}
+		msgs := itemTestMessages(p)
+		if len(msgs) != 1 {
+			t.Fatalf("messages count = %d, want 1", len(msgs))
+		}
+		reply, ok := msgs[0].(*model.MsgLogoutReply)
+		if !ok || reply.Flag != 1 {
+			t.Fatalf("reply = %#v, want MsgLogoutReply{Flag:1}", msgs[0])
+		}
+	})
+
+	t.Run("world to server select clears world and account", func(t *testing.T) {
+		tx, ty := findItemTestMapPosition(t)
+		p := newItemTestPlayer()
+		p.ConnectState = object.ConnectStatePlaying
+		p.accountID = 42
+		p.accountName = "tester"
+		p.MapNumber = 0
+		p.TX, p.TY = tx, ty
+		maps.MapManager.SetMapAttrStand(0, tx, ty)
+		t.Cleanup(func() {
+			maps.MapManager.ClearMapAttrStand(0, tx, ty)
+		})
+
+		p.Logout(&model.MsgLogout{Flag: 2})
+
+		if p.ConnectState != object.ConnectStateConnected {
+			t.Fatalf("ConnectState = %v, want ConnectStateConnected", p.ConnectState)
+		}
+		if p.accountID != 0 || p.accountName != "" {
+			t.Fatalf("account fields not cleared: id=%d name=%q", p.accountID, p.accountName)
+		}
+		if maps.MapManager.GetMapAttr(0, tx, ty)&2 != 0 {
+			t.Fatal("Logout(flag=2) in playing state did not clear stand attr")
+		}
+		msgs := itemTestMessages(p)
+		if len(msgs) != 1 {
+			t.Fatalf("messages count = %d, want 1", len(msgs))
+		}
+		reply, ok := msgs[0].(*model.MsgLogoutReply)
+		if !ok || reply.Flag != 2 {
+			t.Fatalf("reply = %#v, want MsgLogoutReply{Flag:2}", msgs[0])
+		}
+	})
+}

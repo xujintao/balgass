@@ -483,9 +483,9 @@ func (msg *MsgAttackDieReply) Marshal() ([]byte, error) {
 
 // pack(1)
 type MsgAction struct {
-	Dir int
+	Dir int `json:"dir"`
 	// 122转向
-	Action int
+	Action int `json:"action"`
 }
 
 func (msg *MsgAction) Unmarshal(buf []byte) error {

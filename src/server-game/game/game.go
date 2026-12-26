@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/xujintao/balgass/src/server-game/conf"
@@ -120,13 +121,7 @@ func (g *game) Start() {
 				if player == nil {
 					break
 				}
-				if playerAction.auth && !playerAction.policy.Allow(player.ConnectState) {
-					slog.Warn("player action unauthorized",
-						"player", id,
-						"action", action,
-						"connect_state", player.ConnectState,
-						"min_state", playerAction.policy.MinState,
-						"max_state", playerAction.policy.MaxState)
+				if !authPlayerAction(id, action, player.ConnectState) {
 					break
 				}
 				// player.Chat(msg)
@@ -235,41 +230,116 @@ type closeConnRequest struct {
 	closeConnResponseChan chan struct{}
 }
 
-type PlayerActionPolicy struct {
-	MinState object.ConnectState
-	MaxState object.ConnectState
-}
+type playerActionPolicy uint8
 
-func (p PlayerActionPolicy) Allow(state object.ConnectState) bool {
-	if state < p.MinState {
+const (
+	signPhase playerActionPolicy = 1 << iota // ConnectStateConnected
+	charPhase                                // ConnectStateLogged
+	playPhase                                // ConnectStatePlaying
+)
+
+func (p playerActionPolicy) allow(state object.ConnectState) bool {
+	switch state {
+	case object.ConnectStateConnected:
+		return p&signPhase != 0
+	case object.ConnectStateLogged:
+		return p&charPhase != 0
+	case object.ConnectStatePlaying:
+		return p&playPhase != 0
+	default:
 		return false
 	}
-	return p.MaxState == object.ConnectStateEmpty || state <= p.MaxState
 }
 
-var (
-	ConnPhase = PlayerActionPolicy{
-		MinState: object.ConnectStateConnected,
+func (p playerActionPolicy) String() string {
+	var phases []string
+	if p&signPhase != 0 {
+		phases = append(phases, "SignPhase")
 	}
-	SignPhase = PlayerActionPolicy{
-		MinState: object.ConnectStateConnected,
-		MaxState: object.ConnectStateConnected,
+	if p&charPhase != 0 {
+		phases = append(phases, "CharPhase")
 	}
-	AcctPhase = PlayerActionPolicy{
-		MinState: object.ConnectStateLogged,
-		MaxState: object.ConnectStateLogged,
+	if p&playPhase != 0 {
+		phases = append(phases, "PlayPhase")
 	}
-	PlayPhase = PlayerActionPolicy{
-		MinState: object.ConnectStatePlaying,
+	if len(phases) == 0 {
+		return "None"
 	}
-)
+	return strings.Join(phases, "|")
+}
+
+func authPlayerAction(id int, action string, state object.ConnectState) bool {
+	policy := playerActionPolicies[action]
+	if !policy.allow(state) {
+		slog.Warn("player action unauthorized",
+			"player", id,
+			"action", action,
+			"connect_state", state,
+			"policy", policy.String())
+		return false
+	}
+	return true
+}
+
+var playerActionPolicies = map[string]playerActionPolicy{
+	// Connection / all phases
+	"KeepLive": signPhase | charPhase | playPhase,
+	"Test":     signPhase | charPhase | playPhase,
+
+	// Account session
+	"Login":  signPhase,
+	"Logout": charPhase | playPhase,
+
+	// Character select
+	"GetCharacterList": charPhase,
+	"CreateCharacter":  charPhase,
+	"DeleteCharacter":  charPhase,
+	"LoadCharacter":    charPhase,
+	"CheckCharacter":   charPhase,
+
+	// World
+	"Chat":                      playPhase,
+	"Whisper":                   playPhase,
+	"Action":                    playPhase,
+	"UseSkill":                  playPhase,
+	"Teleport":                  playPhase,
+	"UseSkillAttackMultiTarget": playPhase,
+	"UseSkillDuration":          playPhase,
+	"PickItem":                  playPhase,
+	"DropItem":                  playPhase,
+	"MoveItem":                  playPhase,
+	"UseItem":                   playPhase,
+	"Talk":                      playPhase,
+	"CloseTalkWindow":           playPhase,
+	"BuyItem":                   playPhase,
+	"SellItem":                  playPhase,
+	"RepairItem":                playPhase,
+	"MuunSystem":                playPhase,
+	"CloseWarehouseWindow":      playPhase,
+	"MixItems":                  playPhase,
+	"CloseChaosBox":             playPhase,
+	"MapMove":                   playPhase,
+	"DefineMuBot":               playPhase,
+	"UsePet":                    playPhase,
+	"EnableMuBot":               playPhase,
+	"Move":                      playPhase,
+	"Attack":                    playPhase,
+	"SetPosition":               playPhase,
+	"StartPartyNumberPosition":  playPhase,
+	"StopPartyNumberPosition":   playPhase,
+	"Hack":                      playPhase,
+	"AddLevelPoint":             playPhase,
+	"MapDataLoadingOK":          playPhase,
+	"BattleCoreNotice":          playPhase,
+	"DefineMuKey":               playPhase,
+	"LearnMasterSkill":          playPhase,
+	"AddShadowPhantomBuff":      playPhase,
+}
 
 type actionRequest struct {
 	id     int
 	action string
 	msg    any
-	auth   bool
-	policy PlayerActionPolicy
 }
 
 func (g *game) PlayerConn(conn object.Conn) (int, error) {
@@ -296,17 +366,6 @@ func (g *game) PlayerAction(id int, action string, msg any) {
 		id:     id,
 		action: action,
 		msg:    msg,
-	}
-	g.playerActionChan <- &actionReq
-}
-
-func (g *game) PlayerActionAuth(id int, action string, msg any, policy PlayerActionPolicy) {
-	actionReq := actionRequest{
-		id:     id,
-		action: action,
-		msg:    msg,
-		auth:   true,
-		policy: policy,
 	}
 	g.playerActionChan <- &actionReq
 }
