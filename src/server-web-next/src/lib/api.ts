@@ -18,6 +18,7 @@ import { me, changeNickname } from './profile';
 import { passkeyRequest } from './passkeys';
 import { createGameAccount, listGameAccounts } from './game-accounts';
 import { getGameServer, listGameServers } from './game-servers';
+import { getGameWebOrigin } from './game-web';
 import { listItems, parseItemKind } from './item-catalog';
 import { createOrder, listOrders } from './item-orders';
 import { changeUserRole, listAdminUsers } from './admin-users';
@@ -306,10 +307,18 @@ export async function dispatch(request: Request, path: string) {
   throw new ApiError(404, 'NOT_FOUND', '接口不存在。');
 }
 export async function handle(request: Request, path: string) {
+  const cors = publicGameCorsHeaders(request, path);
+  if (request.method === 'OPTIONS' && cors['Access-Control-Allow-Origin']) {
+    return new NextResponse(null, {
+      status: 204,
+      headers: { ...responseHeaders, ...cors },
+    });
+  }
+  const headers = { ...responseHeaders, ...cors };
   try {
     return NextResponse.json(
       { data: await dispatch(request, path) },
-      { headers: responseHeaders },
+      { headers },
     );
   } catch (error) {
     const failure =
@@ -333,7 +342,7 @@ export async function handle(request: Request, path: string) {
       {
         status: failure.status,
         headers: {
-          ...responseHeaders,
+          ...headers,
           ...(failure.status === 429 ? { 'Retry-After': '60' } : {}),
           ...(failure.status === 405
             ? {
@@ -344,6 +353,30 @@ export async function handle(request: Request, path: string) {
       },
     );
   }
+}
+
+function isPublicGameDiscoveryPath(path: string): boolean {
+  return (
+    path === 'game/clusters' ||
+    /^game\/clusters\/[^/]+(?:\/servers(?:\/\d+)?)?$/.test(path)
+  );
+}
+
+function publicGameCorsHeaders(
+  request: Request,
+  path: string,
+): Record<string, string> {
+  if (!isPublicGameDiscoveryPath(path)) return {};
+  const origin = request.headers.get('origin');
+  const allowedOrigin = getGameWebOrigin();
+  if (!origin || !allowedOrigin || origin !== allowedOrigin) return {};
+  return {
+    'Access-Control-Allow-Origin': allowedOrigin,
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Accept, Accept-Language, X-Client-Type',
+    'Access-Control-Max-Age': '600',
+    Vary: `${responseHeaders.Vary}, Origin`,
+  };
 }
 
 function decodeClusterDomain(segment: string): string {

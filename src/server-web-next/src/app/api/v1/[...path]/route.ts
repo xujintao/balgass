@@ -6,4 +6,4 @@ async function route(
 ) {
   return handle(request, (await ctx.params).path.join('/'));
 }
-export { route as GET, route as POST, route as PATCH, route as DELETE };
+export { route as GET, route as POST, route as PATCH, route as DELETE, route as OPTIONS };

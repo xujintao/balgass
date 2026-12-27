@@ -742,4 +742,63 @@ describe('认证 API', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('allows CORS only for public game cluster discovery endpoints from configured game web origin', async () => {
+    const prevGameWebUrl = process.env.NEXT_PUBLIC_GAME_WEB_URL;
+    process.env.NEXT_PUBLIC_GAME_WEB_URL = 'https://play.r2f2.com';
+    try {
+      const preflight = await handle(
+        new Request('http://localhost:3000/api/v1/game/clusters/game.r2f2.com/servers', {
+          method: 'OPTIONS',
+          headers: {
+            Origin: 'https://play.r2f2.com',
+            'Access-Control-Request-Method': 'GET',
+            'Access-Control-Request-Headers': 'x-client-type, accept-language',
+          },
+        }),
+        'game/clusters/game.r2f2.com/servers',
+      );
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers.get('access-control-allow-origin')).toBe('https://play.r2f2.com');
+      expect(preflight.headers.get('access-control-allow-headers')).toContain('X-Client-Type');
+      expect(preflight.headers.get('vary')).toContain('Origin');
+
+      clusterMock.listPublic.mockResolvedValueOnce([]);
+      const allowedGet = await handle(
+        new Request('http://localhost:3000/api/v1/game/clusters', {
+          method: 'GET',
+          headers: { Origin: 'https://play.r2f2.com' },
+        }),
+        'game/clusters',
+      );
+      expect(allowedGet.status).toBe(200);
+      expect(allowedGet.headers.get('access-control-allow-origin')).toBe('https://play.r2f2.com');
+
+      const blockedOriginPreflight = await handle(
+        new Request('http://localhost:3000/api/v1/game/clusters', {
+          method: 'OPTIONS',
+          headers: { Origin: 'https://evil.example' },
+        }),
+        'game/clusters',
+      );
+      expect(blockedOriginPreflight.status).toBe(405);
+      expect(blockedOriginPreflight.headers.get('access-control-allow-origin')).toBeNull();
+
+      const privatePreflight = await handle(
+        new Request('http://localhost:3000/api/v1/me', {
+          method: 'OPTIONS',
+          headers: { Origin: 'https://play.r2f2.com' },
+        }),
+        'me',
+      );
+      expect(privatePreflight.status).toBe(405);
+      expect(privatePreflight.headers.get('access-control-allow-origin')).toBeNull();
+    } finally {
+      if (prevGameWebUrl === undefined) {
+        delete process.env.NEXT_PUBLIC_GAME_WEB_URL;
+      } else {
+        process.env.NEXT_PUBLIC_GAME_WEB_URL = prevGameWebUrl;
+      }
+    }
+  });
 });

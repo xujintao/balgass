@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { listClusterGameServers, type ClusterGameServers } from '@/lib/game-servers';
+import { getGameWebUrl } from '@/lib/game-web';
 import { siteDictionary, siteLocale } from '@/lib/i18n-server';
 import { itemDictionaries } from '@/lib/item-i18n';
 
@@ -11,6 +12,7 @@ export default async function Home() {
     siteDictionary(),
   ]);
   const itemT = itemDictionaries[locale];
+  const canPlay = getGameWebUrl() !== null;
   const features = [
     { href: '/items', title: itemT.shopTitle, text: itemT.shopDescription, icon: <SwordIcon /> },
     { href: '/game/accounts', title: t.homeFeatureAccountsTitle, text: t.homeFeatureAccountsText, icon: <ShieldIcon /> },
@@ -56,6 +58,9 @@ export default async function Home() {
                       const filled = Math.min(10, Math.ceil(server.percent / 10));
                       const lineName = t.serverLine(server.code + 1);
                       const loadLabel = `${t.serverLoad} ${server.percent}%`;
+                      const playQuery = new URLSearchParams({
+                        cluster: cluster.domain,
+                      });
                       const watchQuery = new URLSearchParams({
                         cluster: cluster.domain,
                         server: String(server.code),
@@ -88,15 +93,27 @@ export default async function Home() {
                             {server.nonPvp ? t.serverModeNonPvp : t.serverModePvp}
                           </span>
                           <div className="server-item-actions">
-                            <button
-                              type="button"
-                              className="server-action-link server-action-play"
-                              disabled
-                              title={t.serverPlaySoon}
-                              aria-label={`${t.serverPlay} ${lineName}`}
-                            >
-                              {t.serverPlay}
-                            </button>
+                            {canPlay ? (
+                              <Link
+                                className="server-action-link server-action-play"
+                                href={`/play?${playQuery.toString()}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`${t.serverPlay} ${lineName}`}
+                              >
+                                {t.serverPlay}
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                className="server-action-link server-action-play"
+                                disabled
+                                title={t.serverPlaySoon}
+                                aria-label={`${t.serverPlay} ${lineName}`}
+                              >
+                                {t.serverPlay}
+                              </button>
+                            )}
                             <Link
                               className="server-action-link server-action-watch"
                               href={`/watch?${watchQuery.toString()}`}
