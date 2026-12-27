@@ -2,6 +2,8 @@ export interface GamePlayUrlOptions {
   apiOrigin?: string;
   cluster?: string;
   locale?: string;
+  accountSlot?: number;
+  hostOrigin?: string;
 }
 
 export function parseGameWebUrl(raw: string | undefined): string | null {
@@ -55,6 +57,17 @@ export function buildGamePlayUrl(
   const locale = options.locale?.trim();
   if (locale) {
     target.searchParams.set('locale', locale);
+  }
+  if (
+    typeof options.accountSlot === 'number' &&
+    Number.isInteger(options.accountSlot) &&
+    options.accountSlot > 0
+  ) {
+    target.searchParams.set('account_slot', String(options.accountSlot));
+  }
+  const hostOrigin = options.hostOrigin?.trim();
+  if (hostOrigin) {
+    target.searchParams.set('host_origin', hostOrigin.replace(/\/+$/, ''));
   }
   return target.toString();
 }

@@ -217,30 +217,52 @@
     },
     "/game/accounts": {
       "get": {
-        "summary": "List the authenticated player's game accounts",
+        "summary": "List the authenticated player's passwordless game accounts (up to 5 per cluster)",
         "operationId": "get_game_accounts",
         "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [
+          { "name": "cluster", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Optional cluster domain; defaults to the default cluster" }
+        ],
         "responses": {
           "200": { "description": "Own accounts and character total levels", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/GameAccount" } } } } } } },
           "401": { "description": "UNAUTHENTICATED" },
           "403": { "description": "EMAIL_UNVERIFIED" },
+          "404": { "description": "CLUSTER_NOT_FOUND" },
           "502": { "description": "GAME_UNAVAILABLE" },
           "503": { "description": "GAME_UNAVAILABLE" }
         }
       },
       "post": {
-        "summary": "Create a game account owned by the authenticated player",
+        "summary": "Create a passwordless game account owned by the authenticated player (max 5)",
         "operationId": "post_game_accounts",
-        "description": "Browser writes require Origin equal to APP_ORIGIN. App writes require X-Client-Type: app and Bearer authentication. The owner email is derived from the verified session and cannot be supplied by the client.",
+        "description": "Browser writes require Origin equal to APP_ORIGIN. App writes require X-Client-Type: app and Bearer authentication. No username or password is set; the owner email is derived from the verified session.",
         "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["name", "password", "passwordConfirmation"], "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 10, "pattern": "^[!-~]+$" }, "password": { "type": "string", "minLength": 1, "maxLength": 10 }, "passwordConfirmation": { "type": "string" } } } } } },
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "properties": { "cluster": { "type": "string", "minLength": 1 } } } } } },
         "responses": {
-          "200": { "description": "Account created", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } } } } } } },
+          "200": { "description": "Account created", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "object", "required": ["id"], "properties": { "id": { "type": "integer" } } } } } } } },
           "400": { "description": "INVALID_INPUT" },
           "401": { "description": "UNAUTHENTICATED" },
           "403": { "description": "INVALID_ORIGIN / EMAIL_UNVERIFIED" },
-          "409": { "description": "GAME_ACCOUNT_EXISTS" },
+          "404": { "description": "CLUSTER_NOT_FOUND" },
+          "409": { "description": "GAME_ACCOUNT_LIMIT_REACHED" },
           "429": { "description": "RATE_LIMITED" },
+          "502": { "description": "GAME_UNAVAILABLE" },
+          "503": { "description": "GAME_UNAVAILABLE" }
+        }
+      }
+    },
+    "/game/tickets": {
+      "post": {
+        "summary": "Issue a short-lived single-use login ticket for a specific game server and owned game account",
+        "operationId": "post_game_tickets",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": false, "required": ["serverCode", "accountId"], "properties": { "cluster": { "type": "string", "minLength": 1 }, "serverCode": { "type": "integer", "minimum": 0, "maximum": 65535 }, "accountId": { "type": "integer", "minimum": 1 } } } } } },
+        "responses": {
+          "200": { "description": "Single-use ticket and target WebSocket endpoint", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "$ref": "#/components/schemas/GameLoginTicket" } } } } } },
+          "400": { "description": "INVALID_INPUT" },
+          "401": { "description": "UNAUTHENTICATED" },
+          "403": { "description": "INVALID_ORIGIN / EMAIL_UNVERIFIED" },
+          "404": { "description": "CLUSTER_NOT_FOUND / GAME_SERVER_NOT_FOUND / GAME_ACCOUNT_NOT_FOUND" },
           "502": { "description": "GAME_UNAVAILABLE" },
           "503": { "description": "GAME_UNAVAILABLE" }
         }
@@ -2443,10 +2465,22 @@
       },
       "GameAccount": {
         "type": "object",
-        "required": ["name", "characters"],
+        "required": ["id", "slot", "characters"],
         "properties": {
-          "name": { "type": "string" },
+          "id": { "type": "integer" },
+          "slot": { "type": "integer", "minimum": 1, "maximum": 5 },
           "characters": { "type": "array", "items": { "type": "object", "required": ["name", "level"], "properties": { "name": { "type": "string" }, "level": { "type": "integer" } } } }
+        }
+      },
+      "GameLoginTicket": {
+        "type": "object",
+        "required": ["ticket", "expiresIn", "playWsUrl", "server", "accountId"],
+        "properties": {
+          "ticket": { "type": "string" },
+          "expiresIn": { "type": "integer" },
+          "playWsUrl": { "type": "string" },
+          "server": { "type": "object", "required": ["code", "name"], "properties": { "code": { "type": "integer" }, "name": { "type": "string" } } },
+          "accountId": { "type": "integer" }
         }
       },
       "User": {

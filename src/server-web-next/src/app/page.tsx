@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
+import { ClusterPlayButton } from '@/components/cluster-play-button';
 import { listClusterGameServers, type ClusterGameServers } from '@/lib/game-servers';
 import { getGameWebUrl } from '@/lib/game-web';
 import { siteDictionary, siteLocale } from '@/lib/i18n-server';
@@ -45,92 +46,79 @@ export default async function Home() {
           </div>
         ) : (
           <div className="cluster-grid">
-            {clusters.map(({ cluster, servers }) => (
-              <article key={cluster.domain} className="cluster-card">
-                <h2 className="cluster-name">{cluster.name[locale]}</h2>
-                {servers === null ? (
-                  <p>{t.homeServersUnavailable}</p>
-                ) : servers.length === 0 ? (
-                  <p>{t.homeServersEmpty}</p>
-                ) : (
-                  <ul className="server-list">
-                    {servers.map((server) => {
-                      const filled = Math.min(10, Math.ceil(server.percent / 10));
-                      const lineName = t.serverLine(server.code + 1);
-                      const loadLabel = `${t.serverLoad} ${server.percent}%`;
-                      const playQuery = new URLSearchParams({
-                        cluster: cluster.domain,
-                      });
-                      const watchQuery = new URLSearchParams({
-                        cluster: cluster.domain,
-                        server: String(server.code),
-                      });
-                      return (
-                        <li key={server.code} className="server-item">
-                          <span className="server-item-name">
-                            <span className="server-status-dot" aria-hidden="true" />
-                            <strong className="server-name">{lineName}</strong>
-                          </span>
-                          <span
-                            className="server-load-cells"
-                            role="img"
-                            aria-label={loadLabel}
-                            title={loadLabel}
-                          >
-                            {Array.from({ length: 10 }, (_, index) => (
-                              <span
-                                key={index}
-                                className={
-                                  index < filled
-                                    ? 'server-load-cell server-load-cell-filled'
-                                    : 'server-load-cell'
-                                }
-                                aria-hidden="true"
-                              />
-                            ))}
-                          </span>
-                          <span className={server.nonPvp ? 'server-mode server-mode-safe' : 'server-mode'}>
-                            {server.nonPvp ? t.serverModeNonPvp : t.serverModePvp}
-                          </span>
-                          <div className="server-item-actions">
-                            {canPlay ? (
+            {clusters.map(({ cluster, servers }) => {
+              const clusterName = cluster.name[locale];
+              const clusterPlayable = canPlay && (servers?.length ?? 0) > 0;
+              return (
+                <article key={cluster.domain} className="cluster-card">
+                  <div className="cluster-card-header">
+                    <h2 className="cluster-name">{clusterName}</h2>
+                    <ClusterPlayButton
+                      clusterDomain={cluster.domain}
+                      clusterName={clusterName}
+                      canPlay={clusterPlayable}
+                    />
+                  </div>
+                  {servers === null ? (
+                    <p>{t.homeServersUnavailable}</p>
+                  ) : servers.length === 0 ? (
+                    <p>{t.homeServersEmpty}</p>
+                  ) : (
+                    <ul className="server-list">
+                      {servers.map((server) => {
+                        const filled = Math.min(10, Math.ceil(server.percent / 10));
+                        const lineName = t.serverLine(server.code + 1);
+                        const loadLabel = `${t.serverLoad} ${server.percent}%`;
+                        const watchQuery = new URLSearchParams({
+                          cluster: cluster.domain,
+                          server: String(server.code),
+                        });
+                        return (
+                          <li key={server.code} className="server-item">
+                            <span className="server-item-name">
+                              <span className="server-status-dot" aria-hidden="true" />
+                              <strong className="server-name">{lineName}</strong>
+                            </span>
+                            <span
+                              className="server-load-cells"
+                              role="img"
+                              aria-label={loadLabel}
+                              title={loadLabel}
+                            >
+                              {Array.from({ length: 10 }, (_, index) => (
+                                <span
+                                  key={index}
+                                  className={
+                                    index < filled
+                                      ? 'server-load-cell server-load-cell-filled'
+                                      : 'server-load-cell'
+                                  }
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            </span>
+                            <span className={server.nonPvp ? 'server-mode server-mode-safe' : 'server-mode'}>
+                              {server.nonPvp ? t.serverModeNonPvp : t.serverModePvp}
+                            </span>
+                            <div className="server-item-actions">
                               <Link
-                                className="server-action-link server-action-play"
-                                href={`/play?${playQuery.toString()}`}
+                                className="server-action-link server-action-watch"
+                                href={`/watch?${watchQuery.toString()}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                aria-label={`${t.serverPlay} ${lineName}`}
+                                aria-label={`${t.serverWatch} ${lineName}`}
                               >
-                                {t.serverPlay}
+                                {t.serverWatch}
                               </Link>
-                            ) : (
-                              <button
-                                type="button"
-                                className="server-action-link server-action-play"
-                                disabled
-                                title={t.serverPlaySoon}
-                                aria-label={`${t.serverPlay} ${lineName}`}
-                              >
-                                {t.serverPlay}
-                              </button>
-                            )}
-                            <Link
-                              className="server-action-link server-action-watch"
-                              href={`/watch?${watchQuery.toString()}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`${t.serverWatch} ${lineName}`}
-                            >
-                              {t.serverWatch}
-                            </Link>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </article>
-            ))}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

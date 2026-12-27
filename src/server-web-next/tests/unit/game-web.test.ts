@@ -51,9 +51,11 @@ describe('game-web config helpers', () => {
         apiOrigin: 'https://r2f2.com/',
         cluster: 'game.r2f2.com',
         locale: 'zh-CN',
+        accountSlot: 2,
+        hostOrigin: 'https://r2f2.com/',
       }),
     ).toBe(
-      'https://play.r2f2.com/client/?api=https%3A%2F%2Fr2f2.com&cluster=game.r2f2.com&locale=zh-CN',
+      'https://play.r2f2.com/client/?api=https%3A%2F%2Fr2f2.com&cluster=game.r2f2.com&locale=zh-CN&account_slot=2&host_origin=https%3A%2F%2Fr2f2.com',
     );
 
     expect(buildGamePlayUrl({})).toBe('https://play.r2f2.com/client/');

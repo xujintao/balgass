@@ -16,7 +16,11 @@ import {
 } from './session';
 import { me, changeNickname } from './profile';
 import { passkeyRequest } from './passkeys';
-import { createGameAccount, listGameAccounts } from './game-accounts';
+import {
+  createGameAccount,
+  issueGameLoginTicket,
+  listGameAccounts,
+} from './game-accounts';
 import { getGameServer, listGameServers } from './game-servers';
 import { getGameWebOrigin } from './game-web';
 import { listItems, parseItemKind } from './item-catalog';
@@ -57,12 +61,21 @@ const routes: Record<string, string[]> = {
   me: ['GET'],
   'me/nickname': ['PATCH'],
   'game/accounts': ['GET', 'POST'],
+  'game/tickets': ['POST'],
   'game/clusters': ['GET'],
   items: ['GET'],
   orders: ['GET', 'POST'],
   'admin/users': ['GET'],
   'admin/clusters': ['GET', 'POST'],
 };
+async function optionalBody(request: Request) {
+  const contentType = request.headers.get('content-type');
+  const contentLength = request.headers.get('content-length');
+  if (!contentType && (!contentLength || contentLength === '0')) {
+    return undefined;
+  }
+  return body(request);
+}
 async function body(request: Request) {
   if (
     request.headers.get('content-type')?.split(';')[0].trim() !==
@@ -280,9 +293,16 @@ export async function dispatch(request: Request, path: string) {
   }
   if (path === 'orders' && method === 'GET') return listOrders(ctx, itemLocaleFromRequest(request));
   if (path === 'orders' && method === 'POST') return createOrder(ctx, await body(request), itemLocaleFromRequest(request));
-  if (path === 'game/accounts' && method === 'GET') return listGameAccounts(ctx);
-  if (path === 'game/accounts' && method === 'POST')
-    return createGameAccount(ctx, await body(request));
+  if (path === 'game/accounts' && method === 'GET') {
+    const cluster = new URL(request.url).searchParams.get('cluster') ?? undefined;
+    return listGameAccounts(ctx, cluster);
+  }
+  if (path === 'game/accounts' && method === 'POST') {
+    return createGameAccount(ctx, await optionalBody(request));
+  }
+  if (path === 'game/tickets' && method === 'POST') {
+    return issueGameLoginTicket(ctx, await body(request));
+  }
   if (path === 'me' && method === 'GET') return me(ctx);
   if (path === 'me/nickname' && method === 'PATCH')
     return changeNickname(

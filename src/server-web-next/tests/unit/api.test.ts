@@ -801,4 +801,19 @@ describe('认证 API', () => {
       }
     }
   });
+
+  it('requires authentication for game ticket issuance and rejects unauthenticated requests', async () => {
+    const unauth = await handle(
+      request('game/tickets', { serverCode: 0, accountId: 1 }),
+      'game/tickets',
+    );
+    expect(unauth.status).toBe(401);
+
+    mock.jar.set(ACCESS_COOKIE, 'access');
+    const badInput = await handle(
+      request('game/tickets', { serverCode: -1, accountId: 1 }),
+      'game/tickets',
+    );
+    expect(badInput.status).toBe(400);
+  });
 });
