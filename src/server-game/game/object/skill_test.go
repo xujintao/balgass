@@ -182,7 +182,9 @@ func (*skillTestActor) UseSkillAttackMultiTarget(*model.MsgUseSkillAttackMultiTa
 func (*skillTestActor) Attack(*model.MsgAttack)                                       {}
 func (*skillTestActor) Chat(*model.MsgChat)                                           {}
 func (*skillTestActor) Whisper(*model.MsgWhisper)                                     {}
+func (*skillTestActor) AccountID() int                                                { return 0 }
 func (*skillTestActor) Login(*model.MsgLogin)                                         {}
+func (*skillTestActor) LoginWithTicket(*model.MsgLoginWithTicket)                     {}
 func (*skillTestActor) Logout(*model.MsgLogout)                                       {}
 func (*skillTestActor) GetCharacterList(*model.MsgEmpty)                              {}
 func (*skillTestActor) CreateCharacter(*model.MsgCreateCharacter)                     {}

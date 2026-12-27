@@ -1751,6 +1751,7 @@ type MsgLoginReply struct {
 	// 11: 本账号的储值点数不足
 	// 12: 这个IP的使用期限已到期
 	// 13: 这个IP的储值点数不足
+	// 14: invalid or expired login ticket 登录票据无效或已过期
 	// 17: 是15岁以上能够使用的服务器
 	// 64: non-vip 未购买收费服务器入场券而无法进入
 	Result int `json:"result"`
@@ -1760,6 +1761,23 @@ func (msg *MsgLoginReply) Marshal() ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteByte(byte(msg.Result))
 	return buf.Bytes(), nil
+}
+
+type MsgIssueLoginTicket struct {
+	AccountID int    `json:"account_id"`
+	UserEmail string `json:"user_email"`
+}
+
+type MsgIssueLoginTicketReply struct {
+	Ticket    string `json:"ticket"`
+	ExpiresIn int    `json:"expires_in"`
+	AccountID int    `json:"account_id"`
+}
+
+type MsgLoginWithTicket struct {
+	Ticket    string `json:"ticket"`
+	TickCount int    `json:"tick_count"`
+	Version   string `json:"version"`
 }
 
 type MsgSetAccount struct {
@@ -2076,8 +2094,8 @@ func (msg *MsgGetCharacterListReply) Marshal() ([]byte, error) {
 }
 
 type MsgCreateCharacter struct {
-	Name  string
-	Class int
+	Name  string `json:"name"`
+	Class int    `json:"class"`
 }
 
 func (msg *MsgCreateCharacter) Unmarshal(buf []byte) error {
@@ -2114,12 +2132,12 @@ func (msg *MsgCreateCharacter) Unmarshal(buf []byte) error {
 }
 
 type MsgCreateCharacterReply struct {
-	Result    int
-	Name      string
-	Index     int
-	Level     int
-	Class     int
-	Equipment [24]byte
+	Result    int      `json:"result"`
+	Name      string   `json:"name"`
+	Index     int      `json:"index"`
+	Level     int      `json:"level"`
+	Class     int      `json:"class"`
+	Equipment [24]byte `json:"-"`
 }
 
 func (msg *MsgCreateCharacterReply) Marshal() ([]byte, error) {
@@ -2155,8 +2173,8 @@ func (msg *MsgCreateCharacterReply) Marshal() ([]byte, error) {
 }
 
 type MsgDeleteCharacter struct {
-	Name     string
-	Password string
+	Name     string `json:"name"`
+	Password string `json:"password,omitempty"`
 }
 
 func (msg *MsgDeleteCharacter) Unmarshal(buf []byte) error {
@@ -2189,7 +2207,7 @@ type MsgDeleteCharacterReply struct {
 	// 0: failed
 	// 1: success
 	// 2: password doesn't match 密码错误
-	Result int
+	Result int `json:"result"`
 }
 
 func (msg *MsgDeleteCharacterReply) Marshal() ([]byte, error) {

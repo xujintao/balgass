@@ -1,8 +1,13 @@
 package handle
 
 import (
+	"errors"
 	"log/slog"
+	"net/http"
 	"os"
+
+	"github.com/xujintao/balgass/src/server-game/game/model"
+	"gorm.io/gorm"
 )
 
 func init() {
@@ -19,13 +24,28 @@ func init() {
 }
 
 func MakeError(service int, err error) *ConfigError {
+	if service == CommandExec && err != nil {
+		switch {
+		case errors.Is(err, model.ErrAccountLimitReached):
+			return &ConfigError{service: service, Code: http.StatusConflict, ErrorCode: "ACCOUNT_LIMIT_REACHED", Description: "account limit reached", err: err}
+		case errors.Is(err, gorm.ErrDuplicatedKey):
+			return &ConfigError{service: service, Code: http.StatusConflict, ErrorCode: "ACCOUNT_EXISTS", Description: "account already exists", err: err}
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			return &ConfigError{service: service, Code: http.StatusNotFound, ErrorCode: "ACCOUNT_NOT_FOUND", Description: "account not found", err: err}
+		case errors.Is(err, model.ErrAccountForbidden):
+			return &ConfigError{service: service, Code: http.StatusForbidden, ErrorCode: "ACCOUNT_FORBIDDEN", Description: "account forbidden", err: err}
+		case errors.Is(err, model.ErrInvalidAccountInput):
+			return &ConfigError{service: service, Code: http.StatusBadRequest, ErrorCode: "INVALID_INPUT", Description: "invalid command input", err: err}
+		}
+	}
 	ce, ok := mapConfigErrors[service]
 	if !ok {
 		slog.Error("cannot find config error", "service", service)
-		return MakeError(Unknown, nil)
+		return MakeError(Unknown, err)
 	}
-	ce.err = err
-	return ce
+	copied := *ce
+	copied.err = err
+	return &copied
 }
 
 var mapConfigErrors map[int]*ConfigError
@@ -33,11 +53,15 @@ var mapConfigErrors map[int]*ConfigError
 type ConfigError struct {
 	service     int
 	Code        int
+	ErrorCode   string
 	Description string
 	err         error
 }
 
 func (ce *ConfigError) Error() string {
+	if ce.err == nil {
+		return ce.Description
+	}
 	return ce.err.Error()
 }
 
@@ -50,9 +74,9 @@ const (
 )
 
 var configErrors = [...]*ConfigError{
-	{Unknown, 500, "Internal server error", nil},
-	{CommandBind, 400, "command body failed", nil},
-	{CommandValidate, 400, "command validate failed", nil},
-	{CommandInInvalid, 400, "command in field is invalid", nil},
-	{CommandExec, 500, "command exec failed", nil},
+	{Unknown, 500, "INTERNAL_ERROR", "Internal server error", nil},
+	{CommandBind, 400, "INVALID_INPUT", "command body failed", nil},
+	{CommandValidate, 400, "INVALID_INPUT", "command validate failed", nil},
+	{CommandInInvalid, 400, "INVALID_INPUT", "command in field is invalid", nil},
+	{CommandExec, 500, "COMMAND_FAILED", "command exec failed", nil},
 }

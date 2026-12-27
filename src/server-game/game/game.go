@@ -287,8 +287,9 @@ var playerActionPolicies = map[string]playerActionPolicy{
 	"Test":     signPhase | charPhase | playPhase,
 
 	// Account session
-	"Login":  signPhase,
-	"Logout": charPhase | playPhase,
+	"Login":           signPhase,
+	"LoginWithTicket": signPhase,
+	"Logout":          charPhase | playPhase,
 
 	// Character select
 	"GetCharacterList": charPhase,

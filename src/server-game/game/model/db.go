@@ -1,9 +1,12 @@
 package model
 
 import (
+	"crypto/rand"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/xujintao/balgass/src/server-game/conf"
@@ -11,6 +14,16 @@ import (
 	"github.com/xujintao/balgass/src/server-game/game/skill"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+)
+
+const (
+	MaxAccountsPerUser = 5
+)
+
+var (
+	ErrAccountLimitReached = errors.New("account limit reached")
+	ErrAccountForbidden    = errors.New("account does not belong to user")
+	ErrInvalidAccountInput = errors.New("invalid account input")
 )
 
 func init() {
@@ -57,10 +70,10 @@ func (db *db) init() {
 
 type Account struct {
 	ID                 int            `json:"id,omitempty" gorm:"primarykey"`
-	Name               string         `json:"name" validate:"required,max=10,min=1,ascii" gorm:"unique"`
-	Password           string         `json:"password,omitempty" validate:"required,max=10,min=1"`
+	Name               string         `json:"name" validate:"omitempty,max=10,min=1,ascii" gorm:"unique"`
+	Password           string         `json:"password,omitempty" validate:"omitempty,max=10"`
 	Characters         []*Character   `json:"characters" validate:"-"`
-	UserEmail          string         `json:"user_email" validate:"required"`
+	UserEmail          string         `json:"user_email" validate:"required" gorm:"index"`
 	Warehouse          item.Warehouse `json:"warehouse,omitempty" validate:"-" gorm:"type:jsonb"`
 	WarehouseExpansion int            `json:"warehouse_expansion,omitempty" validate:"-"`
 	WarehouseMoney     int            `json:"warehouse_money,omitempty" validate:"-"`
@@ -68,11 +81,93 @@ type Account struct {
 	UpdatedAt          time.Time      `json:"-"`
 }
 
+func generateAccountName() (string, error) {
+	const alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
+	var raw [9]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	var out [10]byte
+	out[0] = 'u'
+	for i, b := range raw {
+		out[i+1] = alphabet[int(b)%len(alphabet)]
+	}
+	return string(out[:]), nil
+}
+
+func isValidASCIIAccountName(name string) bool {
+	if len(name) < 1 || len(name) > 10 {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		if name[i] < 0x21 || name[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
 // https://stackoverflow.com/questions/66135691/automatically-delete-not-null-constraints-on-unused-columns-after-migration
 func (db *db) CreateAccount(p *Account) error {
-	result := db.FirstOrCreate(p, &Account{Name: p.Name})
-	if result.RowsAffected != 1 {
+	if p == nil {
+		return ErrInvalidAccountInput
+	}
+	p.UserEmail = strings.TrimSpace(p.UserEmail)
+	if p.UserEmail == "" {
+		return ErrInvalidAccountInput
+	}
+	p.Name = strings.TrimSpace(p.Name)
+	passwordless := p.Name == ""
+	if passwordless {
+		p.Password = ""
+	} else if !isValidASCIIAccountName(p.Name) || len(p.Password) > 10 {
+		return ErrInvalidAccountInput
+	}
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", p.UserEmail).Error; err != nil {
+			return err
+		}
+		var count int64
+		if err := tx.Model(&Account{}).Where("user_email = ?", p.UserEmail).Count(&count).Error; err != nil {
+			return err
+		}
+		if count >= MaxAccountsPerUser {
+			return ErrAccountLimitReached
+		}
+		if !passwordless {
+			result := tx.FirstOrCreate(p, &Account{Name: p.Name})
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected != 1 {
+				return gorm.ErrDuplicatedKey
+			}
+			return nil
+		}
+		for i := 0; i < 8; i++ {
+			name, err := generateAccountName()
+			if err != nil {
+				return err
+			}
+			candidate := &Account{
+				Name:      name,
+				Password:  "",
+				UserEmail: p.UserEmail,
+			}
+			result := tx.FirstOrCreate(candidate, &Account{Name: name})
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 1 {
+				*p = *candidate
+				return nil
+			}
+		}
 		return gorm.ErrDuplicatedKey
+	})
+	if err != nil {
+		return err
 	}
 	p.Password = ""
 	return nil
@@ -101,7 +196,9 @@ func (db *db) GetAccountByID(id int) (*Account, error) {
 func (db *db) GetAccountList(email string) ([]*Account, error) {
 	var accs []*Account
 	var err error
-	query := db.Preload("Characters").Order("id ASC").Omit("Password")
+	query := db.Preload("Characters", func(tx *gorm.DB) *gorm.DB {
+		return tx.Order("position ASC")
+	}).Order("id ASC").Omit("Password")
 	if email == "" {
 		err = query.
 			Find(&accs).
@@ -208,8 +305,15 @@ func (db *db) GetCharacterByName(aid int, name string) (*Character, error) {
 }
 
 func (db *db) DeleteCharacterByName(aid int, name string) error {
-	return db.Delete(&Character{}, &Character{
+	result := db.Delete(&Character{}, &Character{
 		AccountID: aid,
 		Name:      name,
-	}).Error
+	})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

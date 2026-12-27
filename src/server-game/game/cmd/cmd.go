@@ -1,10 +1,13 @@
 package cmd
 
 import (
+	"strings"
+
 	"github.com/xujintao/balgass/src/server-game/game/bot"
 	"github.com/xujintao/balgass/src/server-game/game/fixture"
 	"github.com/xujintao/balgass/src/server-game/game/model"
 	"github.com/xujintao/balgass/src/server-game/game/object"
+	"github.com/xujintao/balgass/src/server-game/game/ticket"
 )
 
 var Command command
@@ -51,13 +54,40 @@ func (*command) CreateAccount(msg *model.Account) (any, error) {
 		return nil, err
 	}
 	return struct {
+		ID        int    `json:"id"`
 		Name      string `json:"name"`
 		UserEmail string `json:"user_email"`
-	}{Name: msg.Name, UserEmail: msg.UserEmail}, nil
+	}{ID: msg.ID, Name: msg.Name, UserEmail: msg.UserEmail}, nil
 }
 
 func (*command) GetAccountList(msg *model.Account) ([]*model.Account, error) {
 	return model.DB.GetAccountList(msg.UserEmail)
+}
+
+func (*command) IssueLoginTicket(msg *model.MsgIssueLoginTicket) (*model.MsgIssueLoginTicketReply, error) {
+	if msg == nil {
+		return nil, model.ErrInvalidAccountInput
+	}
+	email := strings.TrimSpace(msg.UserEmail)
+	if msg.AccountID <= 0 || email == "" {
+		return nil, model.ErrInvalidAccountInput
+	}
+	account, err := model.DB.GetAccountByID(msg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	if account.UserEmail != email {
+		return nil, model.ErrAccountForbidden
+	}
+	token, expiresIn, err := ticket.Store.Issue(account.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &model.MsgIssueLoginTicketReply{
+		Ticket:    token,
+		ExpiresIn: expiresIn,
+		AccountID: account.ID,
+	}, nil
 }
 
 func (*command) DeleteAccount(msg *model.Account) (any, error) {

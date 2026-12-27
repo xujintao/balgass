@@ -330,6 +330,18 @@ func (m *objectManager) DeletePlayer(id int) {
 	m.playerCount--
 }
 
+func (m *objectManager) IsAccountOnline(accountID int) bool {
+	if accountID <= 0 {
+		return false
+	}
+	for _, obj := range m.objects[m.playerStartIndex:] {
+		if obj != nil && obj.ConnectState >= ConnectStateLogged && obj.AccountID() == accountID {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *objectManager) GetObject(id int) *Object {
 	if id < 0 || id >= m.maxObjectCount {
 		return nil
@@ -719,8 +731,10 @@ type Objecter interface {
 	Chat(*model.MsgChat)       // implemented by Object
 	Whisper(*model.MsgWhisper) // implemented by Object
 	// 4. player related
-	Login(*model.MsgLogin)                       // implemented by Player
-	Logout(*model.MsgLogout)                     // implemented by Player
+	AccountID() int                                // implemented by Player
+	Login(*model.MsgLogin)                         // implemented by Player
+	LoginWithTicket(*model.MsgLoginWithTicket)     // implemented by Player
+	Logout(*model.MsgLogout)                       // implemented by Player
 	GetCharacterList(*model.MsgEmpty)            // implemented by Player
 	CreateCharacter(*model.MsgCreateCharacter)   // implemented by Player
 	DeleteCharacter(*model.MsgDeleteCharacter)   // implemented by Player

@@ -9,7 +9,9 @@ import (
 	"math"
 	"os"
 	"sort"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/xujintao/balgass/src/server-game/conf"
 	"github.com/xujintao/balgass/src/server-game/game/buff"
@@ -20,6 +22,8 @@ import (
 	"github.com/xujintao/balgass/src/server-game/game/model"
 	"github.com/xujintao/balgass/src/server-game/game/object"
 	"github.com/xujintao/balgass/src/server-game/game/skill"
+	"github.com/xujintao/balgass/src/server-game/game/ticket"
+	"golang.org/x/text/encoding/simplifiedchinese"
 	"gorm.io/gorm"
 )
 
@@ -166,6 +170,7 @@ type Player struct {
 	accountID                      int
 	accountName                    string
 	accountPassword                string
+	passwordless                   bool
 	characterID                    int
 	authLevel                      int
 	experience                     int
@@ -798,6 +803,10 @@ func (p *Player) SetDelayRecoverSD(sd, sdMax int) {
 	p.delayRecoverSDMax = sdMax
 }
 
+func (p *Player) AccountID() int {
+	return p.accountID
+}
+
 func (p *Player) Login(msg *model.MsgLogin) {
 	// validate msg
 	resp := model.MsgLoginReply{Result: 1}
@@ -813,25 +822,51 @@ func (p *Player) Login(msg *model.MsgLogin) {
 		resp.Result = 7
 		return
 	}
-	if account.Password != msg.Password {
+	if account.Password == "" || account.Password != msg.Password {
 		resp.Result = 0
+		return
+	}
+	if object.ObjectManager.IsAccountOnline(account.ID) {
+		resp.Result = 3
 		return
 	}
 	p.accountID = account.ID
 	p.accountName = account.Name
 	p.accountPassword = account.Password
+	p.passwordless = false
 	p.warehouseExpansion = account.WarehouseExpansion
 	p.ConnectState = object.ConnectStateLogged
+}
 
-	// async
-	// go func() {
-	// 	account, err := model.DB.GetAccountByName(msg.Account)
-	// 	p.actioner.PlayerAction(p.index, "SetAccount", &model.MsgSetAccount{
-	// 		MsgLogin: msg,
-	// 		Account:  account,
-	// 		Err:      err,
-	// 	})
-	// }()
+func (p *Player) LoginWithTicket(msg *model.MsgLoginWithTicket) {
+	resp := model.MsgLoginReply{Result: 1}
+	defer p.Push(&resp)
+	accountID, ok := ticket.Store.Consume(msg.Ticket)
+	if !ok {
+		resp.Result = 14
+		return
+	}
+	account, err := model.DB.GetAccountByID(accountID)
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			resp.Result = 2
+			return
+		}
+		slog.Error("LoginWithTicket model.DB.GetAccountByID",
+			"err", err, "account_id", accountID)
+		resp.Result = 7
+		return
+	}
+	if object.ObjectManager.IsAccountOnline(account.ID) {
+		resp.Result = 3
+		return
+	}
+	p.accountID = account.ID
+	p.accountName = account.Name
+	p.accountPassword = ""
+	p.passwordless = true
+	p.warehouseExpansion = account.WarehouseExpansion
+	p.ConnectState = object.ConnectStateLogged
 }
 
 // func (p *Player) SetAccount(msg *model.MsgSetAccount) {
@@ -892,6 +927,7 @@ func (p *Player) clearAccount() {
 	p.accountID = 0
 	p.accountName = ""
 	p.accountPassword = ""
+	p.passwordless = false
 	p.warehouseExpansion = 0
 }
 
@@ -933,12 +969,30 @@ func (p *Player) GetCharacterList(msg *model.MsgEmpty) {
 	p.Push(&reply)
 }
 
+func isValidCharacterName(name string) bool {
+	if name == "" || !utf8.ValidString(name) || strings.TrimSpace(name) != name {
+		return false
+	}
+	for _, r := range name {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	gbk, err := simplifiedchinese.GBK.NewEncoder().String(name)
+	if err != nil {
+		return false
+	}
+	return len(gbk) >= 1 && len(gbk) <= 10
+}
+
 func (p *Player) CreateCharacter(msg *model.MsgCreateCharacter) {
 	reply := model.MsgCreateCharacterReply{Result: 0}
 	defer p.Push(&reply)
 
 	// validate msg
-	if msg.Name == "" || msg.Class > 6 {
+	name := strings.TrimSpace(msg.Name)
+	tmpl, ok := CharacterTable[msg.Class]
+	if !isValidCharacterName(name) || msg.Class < 0 || msg.Class > 6 || !ok {
 		slog.Error("CreateCharacter validate msg",
 			"msg", msg, "account", p.accountName)
 		return
@@ -949,6 +1003,11 @@ func (p *Player) CreateCharacter(msg *model.MsgCreateCharacter) {
 	if err != nil {
 		slog.Error("CreateCharacter model.DB.GetCharacterList",
 			"err", err, "account", p.accountName)
+		return
+	}
+	if len(chars) >= 5 {
+		slog.Error("CreateCharacter over max character count",
+			"account", p.accountName)
 		return
 	}
 	position := 0
@@ -965,10 +1024,11 @@ func (p *Player) CreateCharacter(msg *model.MsgCreateCharacter) {
 		return
 	}
 	// create character
-	c := CharacterTable[msg.Class]
+	c := tmpl
+	c.ID = 0
 	c.AccountID = p.accountID
 	c.Position = position
-	c.Name = msg.Name
+	c.Name = name
 	if err := model.DB.CreateCharacter(&c); err != nil {
 		slog.Error("CreateCharacter model.DB.CreateCharacter",
 			"err", err, "account", p.accountName)
@@ -991,22 +1051,30 @@ func (p *Player) DeleteCharacter(msg *model.MsgDeleteCharacter) {
 	}
 
 	// validate msg
-	if msg.Name == "" || msg.Password == "" {
+	name := strings.TrimSpace(msg.Name)
+	if name == "" {
 		slog.Error("DeleteCharacter validate msg",
 			"msg", msg, "account", p.accountName)
 		return
 	}
 
-	// check password
-	if msg.Password != "1234567" {
-		reply.Result = 2
-		return
+	// legacy c1c2 password sessions keep personal code check; passwordless sessions delete directly
+	if !p.passwordless {
+		if msg.Password == "" {
+			slog.Error("DeleteCharacter missing password",
+				"msg", msg, "account", p.accountName)
+			return
+		}
+		if msg.Password != "1234567" {
+			reply.Result = 2
+			return
+		}
 	}
 
 	// delete character
-	if err := model.DB.DeleteCharacterByName(p.accountID, msg.Name); err != nil {
+	if err := model.DB.DeleteCharacterByName(p.accountID, name); err != nil {
 		slog.Error("DeleteCharacter model.DB.DeleteCharacterByName",
-			"err", err, "account", p.accountName, "character", msg.Name)
+			"err", err, "account", p.accountName, "character", name)
 		return
 	}
 

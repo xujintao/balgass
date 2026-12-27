@@ -203,9 +203,11 @@ type wsOut struct {
 
 var wsIns = [...]*wsIn{
 	{"KeepLive", (*model.MsgKeepLive)(nil)},
-	{"Login", (*model.MsgLogin)(nil)},
+	{"LoginWithTicket", (*model.MsgLoginWithTicket)(nil)},
 	{"Logout", (*model.MsgLogout)(nil)},
 	{"GetCharacterList", (*model.MsgEmpty)(nil)},
+	{"CreateCharacter", (*model.MsgCreateCharacter)(nil)},
+	{"DeleteCharacter", (*model.MsgDeleteCharacter)(nil)},
 	{"LoadCharacter", (*model.MsgLoadCharacter)(nil)},
 	{"MapDataLoadingOK", (*model.MsgEmpty)(nil)},
 	{"Move", (*model.MsgMove)(nil)},
@@ -223,6 +225,8 @@ var wsOuts = [...]*wsOut{
 	{"ResetCharacterReply", (*model.MsgResetCharacterReply)(nil)},
 	{"ResetGameReply", (*model.MsgResetGameReply)(nil)},
 	{"GetCharacterListReply", (*model.MsgGetCharacterListReply)(nil)},
+	{"CreateCharacterReply", (*model.MsgCreateCharacterReply)(nil)},
+	{"DeleteCharacterReply", (*model.MsgDeleteCharacterReply)(nil)},
 	{"LoadCharacterReply", (*model.MsgLoadCharacterReply)(nil)},
 	{"ReloadCharacterReply", (*model.MsgReloadCharacterReply)(nil)},
 	{"MiniMapReply", (*model.MsgMiniMapReply)(nil)},

@@ -10,6 +10,7 @@ import (
 
 	"github.com/xujintao/balgass/src/server-game/game"
 	"github.com/xujintao/balgass/src/server-game/game/model"
+	"github.com/xujintao/balgass/src/server-game/game/ticket"
 )
 
 type testMapWSConn struct {
@@ -189,6 +190,18 @@ func TestWSMarshalJSONFields(t *testing.T) {
 			action:   "LogoutReply",
 			wantKeys: []string{"flag"},
 		},
+		{
+			name:     "CreateCharacterReply",
+			msg:      &model.MsgCreateCharacterReply{Result: 1, Name: "Hero", Index: 0, Level: 1, Class: 1},
+			action:   "CreateCharacterReply",
+			wantKeys: []string{"result", "name", "index", "level", "class"},
+		},
+		{
+			name:     "DeleteCharacterReply",
+			msg:      &model.MsgDeleteCharacterReply{Result: 1},
+			action:   "DeleteCharacterReply",
+			wantKeys: []string{"result"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -252,22 +265,23 @@ func TestWSPlayerLoginAndCharacterList(t *testing.T) {
 	if _, err := rand.Read(suffix[:]); err != nil {
 		t.Fatal(err)
 	}
-	accountName := fmt.Sprintf("w%x", suffix)
+	email := fmt.Sprintf("w%x@example.invalid", suffix)
 	account := &model.Account{
-		Name:      accountName,
-		Password:  "secret",
-		UserEmail: accountName + "@example.invalid",
+		UserEmail: email,
 	}
 	if err := model.DB.CreateAccount(account); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := model.DB.Where("name = ?", accountName).Delete(&model.Account{}).Error; err != nil {
+		if err := model.DB.Where("account_id = ?", account.ID).Delete(&model.Character{}).Error; err != nil {
+			t.Errorf("delete test characters: %v", err)
+		}
+		if err := model.DB.Where("id = ?", account.ID).Delete(&model.Account{}).Error; err != nil {
 			t.Errorf("delete test account: %v", err)
 		}
 	})
 
-	conn := &testPlayerWSConn{t: t, events: make(chan map[string]any, 16)}
+	conn := &testPlayerWSConn{t: t, events: make(chan map[string]any, 32)}
 	id, err := game.Game.PlayerConn(conn)
 	if err != nil {
 		t.Fatal(err)
@@ -283,20 +297,27 @@ func TestWSPlayerLoginAndCharacterList(t *testing.T) {
 	if err := WSHandle.Handle(id, "UnknownAction", []byte("{}")); err == nil {
 		t.Fatal("expected error for unknown action")
 	}
+	if err := WSHandle.Handle(id, "Login", []byte(`{"account":"x","password":"y"}`)); err == nil {
+		t.Fatal("expected password Login to be disabled on websocket")
+	}
 
-	// Wrong password
-	wrongLogin, _ := json.Marshal(map[string]any{"account": accountName, "password": "bad"})
-	if err := WSHandle.Handle(id, "Login", wrongLogin); err != nil {
+	// Invalid ticket fails with result=14
+	badTicket, _ := json.Marshal(map[string]any{"ticket": "invalid-ticket"})
+	if err := WSHandle.Handle(id, "LoginWithTicket", badTicket); err != nil {
 		t.Fatal(err)
 	}
 	loginFail := waitWSEvent(t, conn.events, "LoginReply")
-	if loginFail["out"].(map[string]any)["result"] != float64(0) {
-		t.Fatalf("wrong password LoginReply = %v, want result=0", loginFail)
+	if loginFail["out"].(map[string]any)["result"] != float64(14) {
+		t.Fatalf("invalid ticket LoginReply = %v, want result=14", loginFail)
 	}
 
-	// Correct password on same connection
-	okLogin, _ := json.Marshal(map[string]any{"account": accountName, "password": "secret"})
-	if err := WSHandle.Handle(id, "Login", okLogin); err != nil {
+	// Valid ticket succeeds
+	token, _, err := ticket.Store.Issue(account.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	okLogin, _ := json.Marshal(map[string]any{"ticket": token})
+	if err := WSHandle.Handle(id, "LoginWithTicket", okLogin); err != nil {
 		t.Fatal(err)
 	}
 	loginOK := waitWSEvent(t, conn.events, "LoginReply")
@@ -313,6 +334,43 @@ func TestWSPlayerLoginAndCharacterList(t *testing.T) {
 		t.Fatalf("GetCharacterListReply missing character_list: %v", listEvt)
 	}
 
+	// Create 5 characters succeeds, 6th fails
+	prefix := fmt.Sprintf("c%x", suffix[:2])
+	for i := 0; i < 5; i++ {
+		payload, _ := json.Marshal(map[string]any{
+			"name":  fmt.Sprintf("%s%d", prefix, i),
+			"class": i % 7,
+		})
+		if err := WSHandle.Handle(id, "CreateCharacter", payload); err != nil {
+			t.Fatal(err)
+		}
+		createEvt := waitWSEvent(t, conn.events, "CreateCharacterReply")
+		if createEvt["out"].(map[string]any)["result"] != float64(1) {
+			t.Fatalf("create char #%d reply = %v, want result=1", i+1, createEvt)
+		}
+	}
+	overPayload, _ := json.Marshal(map[string]any{
+		"name":  fmt.Sprintf("%s9", prefix),
+		"class": 0,
+	})
+	if err := WSHandle.Handle(id, "CreateCharacter", overPayload); err != nil {
+		t.Fatal(err)
+	}
+	overEvt := waitWSEvent(t, conn.events, "CreateCharacterReply")
+	if overEvt["out"].(map[string]any)["result"] != float64(0) {
+		t.Fatalf("6th create char reply = %v, want result=0", overEvt)
+	}
+
+	// Passwordless delete character succeeds without password
+	delPayload, _ := json.Marshal(map[string]any{"name": fmt.Sprintf("%s0", prefix)})
+	if err := WSHandle.Handle(id, "DeleteCharacter", delPayload); err != nil {
+		t.Fatal(err)
+	}
+	delEvt := waitWSEvent(t, conn.events, "DeleteCharacterReply")
+	if delEvt["out"].(map[string]any)["result"] != float64(1) {
+		t.Fatalf("passwordless DeleteCharacterReply = %v, want result=1", delEvt)
+	}
+
 	// Logout back to server select from character select (ConnectStateLogged)
 	if err := WSHandle.Handle(id, "Logout", []byte(`{"flag":2}`)); err != nil {
 		t.Fatal(err)
@@ -322,8 +380,13 @@ func TestWSPlayerLoginAndCharacterList(t *testing.T) {
 		t.Fatalf("LogoutReply = %v, want flag=2", logoutEvt)
 	}
 
-	// Re-login on the same connection after returning to connected state
-	if err := WSHandle.Handle(id, "Login", okLogin); err != nil {
+	// Re-login with a freshly issued ticket on the same connection
+	reToken, _, err := ticket.Store.Issue(account.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reLoginPayload, _ := json.Marshal(map[string]any{"ticket": reToken})
+	if err := WSHandle.Handle(id, "LoginWithTicket", reLoginPayload); err != nil {
 		t.Fatal(err)
 	}
 	reLoginOK := waitWSEvent(t, conn.events, "LoginReply")

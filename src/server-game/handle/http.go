@@ -104,9 +104,13 @@ func (h *httpHandle) handleErr(c *gin.Context) {
 		ce := err.(*ConfigError)
 		path, _ := c.Get("path")
 		slog.Error("http", "path", path.(string), "description", ce.Description, "err", ce.Error())
-		c.JSON(ce.Code, gin.H{
+		payload := gin.H{
 			"message": ce.Description,
-		})
+		}
+		if ce.ErrorCode != "" {
+			payload["code"] = ce.ErrorCode
+		}
+		c.JSON(ce.Code, payload)
 	}
 }
 
@@ -118,6 +122,7 @@ type command struct {
 var commands = [...]*command{
 	{"CreateAccount", (*model.Account)(nil)},
 	{"GetAccountList", (*model.Account)(nil)},
+	{"IssueLoginTicket", (*model.MsgIssueLoginTicket)(nil)},
 	{"DeleteAccount", (*model.Account)(nil)},
 	{"AddBot", (*model.MsgAddBot)(nil)},
 	{"DeleteBot", (*model.MsgDeleteBot)(nil)},
