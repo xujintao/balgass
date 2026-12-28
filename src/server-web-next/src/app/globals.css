@@ -795,48 +795,50 @@ button:disabled {
 }
 /* ===== Pages: game accounts ===== */
 .game-accounts { width: 100%; max-width: 960px; }
-.game-accounts > h1,
-.game-accounts-header h1 { margin: 0 0 6px; }
-.game-accounts-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+.game-accounts > h1 { margin: 0 0 20px; }
+.game-cluster-groups {
+  display: grid;
+  gap: 20px;
 }
-.game-accounts-quota {
-  margin: 0;
-  font-size: 14px;
-  color: var(--muted);
+.game-cluster-group {
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
-.game-accounts-quota strong {
-  color: var(--ink);
-}
-.game-accounts-toolbar {
+.game-cluster-group-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 16px;
 }
-.game-accounts-toolbar button {
+.game-cluster-group-header h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--ink);
+}
+.game-cluster-group-header button {
   margin: 0;
 }
-.game-cluster-select {
-  margin: 0;
+.game-cluster-group .error,
+.game-cluster-group .hint {
+  margin: 0 0 14px;
 }
-.game-cluster-select select {
-  width: auto;
-  min-width: 150px;
-  padding: 10px 32px 10px 12px;
-  font-size: 14px;
+.game-cluster-group .error:last-child {
+  margin-bottom: 0;
 }
 .game-account-empty {
   padding: 28px;
   border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  text-align: center;
+}
+.game-accounts > .game-account-empty {
   border-radius: var(--radius-lg);
   background: var(--surface);
-  text-align: center;
 }
 .game-account-empty p {
   margin: 0;
@@ -850,10 +852,10 @@ button:disabled {
   gap: 14px;
 }
 .game-account-card {
-  background: var(--surface);
+  background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: 20px 22px;
+  border-radius: var(--radius);
+  padding: 18px 20px;
   transition: border-color 0.15s;
 }
 .game-account-card:hover {
@@ -904,7 +906,7 @@ button:disabled {
   padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--muted);
   font-size: 13px;
   overflow-wrap: anywhere;
@@ -923,6 +925,7 @@ button:disabled {
 @media (max-width: 700px) {
   .game-account-layout { grid-template-columns: 1fr; }
   .game-account-form { position: static; }
+  .game-cluster-group { padding: 18px 16px; }
   .header-primary { gap: 14px; }
   .header-actions { gap: 10px; }
   .site-nav a { padding: 8px; }

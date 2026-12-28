@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
 import { context } from '@/lib/session';
-import { listGameAccounts } from '@/lib/game-accounts';
 import {
-  getDefaultGameCluster,
-  listPublicGameClusters,
-  type PublicGameCluster,
-} from '@/lib/game-clusters';
+  listClusterGameAccounts,
+  type ClusterGameAccounts,
+} from '@/lib/game-accounts';
 import { ApiError } from '@/lib/errors';
 import { SessionRecovery } from '@/components/session-recovery';
 import { GameAccounts } from '@/components/game-accounts';
@@ -20,23 +18,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function GameAccountsPage() {
   const t = await siteDictionary();
   let result:
-    | {
-        kind: 'ok';
-        accounts: Awaited<ReturnType<typeof listGameAccounts>>;
-        clusters: PublicGameCluster[];
-        initialCluster: string;
-      }
+    | { kind: 'ok'; groups: ClusterGameAccounts[] }
     | { kind: 'unauthenticated' }
     | { kind: 'error'; message: string };
   try {
     const ctx = await context();
-    const [clusters, defaultCluster] = await Promise.all([
-      listPublicGameClusters().catch(() => [] as PublicGameCluster[]),
-      getDefaultGameCluster().catch(() => null),
-    ]);
-    const initialCluster = defaultCluster?.domain ?? clusters[0]?.domain ?? '';
-    const accounts = await listGameAccounts(ctx, initialCluster || undefined);
-    result = { kind: 'ok', accounts, clusters, initialCluster };
+    const groups = await listClusterGameAccounts(ctx);
+    result = { kind: 'ok', groups };
   } catch (error) {
     result =
       error instanceof ApiError && error.status === 401
@@ -60,11 +48,5 @@ export default async function GameAccountsPage() {
       </section>
     );
   }
-  return (
-    <GameAccounts
-      initial={result.accounts}
-      clusters={result.clusters}
-      initialCluster={result.initialCluster}
-    />
-  );
+  return <GameAccounts initial={result.groups} />;
 }

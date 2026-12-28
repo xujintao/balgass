@@ -3,15 +3,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const clusterMock = vi.hoisted(() => ({
   getDefaultGameCluster: vi.fn(),
   getGameClusterByDomain: vi.fn(),
+  listGameClusters: vi.fn(),
 }));
 vi.mock('../../src/lib/game-clusters', () => ({
   getDefaultGameCluster: clusterMock.getDefaultGameCluster,
   getGameClusterByDomain: clusterMock.getGameClusterByDomain,
+  listGameClusters: clusterMock.listGameClusters,
 }));
 
 import {
   createGameAccount,
   issueGameLoginTicket,
+  listClusterGameAccounts,
   listGameAccounts,
 } from '../../src/lib/game-accounts';
 
@@ -24,6 +27,7 @@ const authorization = `Basic ${Buffer.from('nextjs:shared-password').toString('b
 afterEach(() => {
   clusterMock.getDefaultGameCluster.mockReset();
   clusterMock.getGameClusterByDomain.mockReset();
+  clusterMock.listGameClusters.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -256,5 +260,106 @@ describe('game account command service', () => {
       mockGameFlow('http://game.r2f2.com/s1', Response.json({ action: 'GetAccountList', out: [] })),
     );
     await expect(listGameAccounts(ctx)).rejects.toMatchObject({ code: 'GAME_UNAVAILABLE' });
+  });
+
+  it('lists accounts grouped by every visible cluster and isolates cluster failures', async () => {
+    const clusterA = {
+      id: 'cluster-a',
+      name: { 'zh-CN': '国际服', en: 'Global', es: 'Global' },
+      domain: 'global.r2f2.com',
+      caddyUser: 'nextjs',
+      caddyPassword: 'shared-password',
+      isDefault: true,
+      endpoints: {
+        isLocal: false,
+        gameConfigUrl: 'https://global.r2f2.com/config/',
+        connectApiUrl: 'https://global.r2f2.com/api/connect/command',
+      },
+    };
+    const clusterB = {
+      id: 'cluster-b',
+      name: { 'zh-CN': '亚服', en: 'Asia', es: 'Asia' },
+      domain: 'asia.r2f2.com',
+      caddyUser: 'nextjs',
+      caddyPassword: 'shared-password',
+      isDefault: false,
+      endpoints: {
+        isLocal: false,
+        gameConfigUrl: 'https://asia.r2f2.com/config/',
+        connectApiUrl: 'https://asia.r2f2.com/api/connect/command',
+      },
+    };
+    clusterMock.listGameClusters.mockResolvedValue([clusterA, clusterB]);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: URL | string, init?: RequestInit) => {
+        const url = input.toString();
+        const body = JSON.parse(String(init?.body ?? '{}')) as { action?: string };
+        if (url === 'https://asia.r2f2.com/api/connect/command') {
+          return new Response('unavailable', { status: 503 });
+        }
+        if (url === 'https://global.r2f2.com/api/connect/command') {
+          if (body.action === 'GetServerList') {
+            return Response.json({
+              action: 'GetServerList',
+              out: { server_list: [{ code: 0, name: 'Regular', percent: 10, type: 0 }] },
+            });
+          }
+          if (body.action === 'GetServer') {
+            return Response.json({
+              action: 'GetServer',
+              out: { server: { code: 0, name: 'Regular', url: 'https://global.r2f2.com/s1' } },
+            });
+          }
+        }
+        if (url === 'https://global.r2f2.com/s1/api/game/command') {
+          return Response.json({
+            action: 'GetAccountList',
+            out: [
+              {
+                id: 7,
+                name: 'u7',
+                user_email: owner,
+                characters: [{ name: 'Knight', level: 10, master_level: 2 }],
+              },
+            ],
+          });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      }),
+    );
+
+    try {
+      await expect(listClusterGameAccounts(ctx)).resolves.toEqual([
+        {
+          cluster: { domain: 'global.r2f2.com', name: clusterA.name },
+          accounts: [
+            { id: 7, slot: 1, characters: [{ name: 'Knight', level: 12 }] },
+          ],
+        },
+        {
+          cluster: { domain: 'asia.r2f2.com', name: clusterB.name },
+          accounts: null,
+          errorCode: 'GAME_UNAVAILABLE',
+        },
+      ]);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('rejects unverified emails before listing clusters and returns empty when no clusters exist', async () => {
+    const unverifiedCtx = {
+      user: { email: owner, email_confirmed_at: undefined },
+    } as Parameters<typeof listClusterGameAccounts>[0];
+    await expect(listClusterGameAccounts(unverifiedCtx)).rejects.toMatchObject({
+      status: 403,
+      code: 'EMAIL_UNVERIFIED',
+    });
+    expect(clusterMock.listGameClusters).not.toHaveBeenCalled();
+
+    clusterMock.listGameClusters.mockResolvedValue([]);
+    await expect(listClusterGameAccounts(ctx)).resolves.toEqual([]);
   });
 });

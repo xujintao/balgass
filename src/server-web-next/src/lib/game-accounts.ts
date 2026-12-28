@@ -3,7 +3,9 @@ import { ApiError } from './errors';
 import {
   getDefaultGameCluster,
   getGameClusterByDomain,
+  listGameClusters,
   type GameClusterConfig,
+  type PublicGameCluster,
 } from './game-clusters';
 import {
   getGameServerEndpoint,
@@ -23,6 +25,12 @@ export interface GameAccount {
   id: number;
   slot: number;
   characters: GameAccountCharacter[];
+}
+
+export interface ClusterGameAccounts {
+  cluster: PublicGameCluster;
+  accounts: GameAccount[] | null;
+  errorCode?: string;
 }
 
 export interface GameLoginTicket {
@@ -80,15 +88,44 @@ const upstreamErrorBody = z.object({
   message: z.string().optional(),
 });
 
+export async function listClusterGameAccounts(
+  ctx: UserContext,
+): Promise<ClusterGameAccounts[]> {
+  email(ctx);
+  const clusters = await listGameClusters();
+  return Promise.all(
+    clusters.map(async (cluster) => {
+      try {
+        const accounts = await listGameAccounts(ctx, cluster);
+        return {
+          cluster: { domain: cluster.domain, name: cluster.name },
+          accounts,
+        };
+      } catch (error) {
+        console.error(
+          `Unable to load game accounts for cluster ${cluster.domain}:`,
+          error,
+        );
+        return {
+          cluster: { domain: cluster.domain, name: cluster.name },
+          accounts: null,
+          errorCode:
+            error instanceof ApiError ? error.code : 'GAME_UNAVAILABLE',
+        };
+      }
+    }),
+  );
+}
+
 export async function listGameAccounts(
   ctx: UserContext,
-  clusterDomain?: string,
+  cluster?: GameClusterConfig | string,
 ): Promise<GameAccount[]> {
   const owner = email(ctx);
-  const cluster = await resolveCluster(clusterDomain);
-  const server = await resolveDefaultServerEndpoint(cluster);
+  const resolved = await resolveCluster(cluster);
+  const server = await resolveDefaultServerEndpoint(resolved);
   const raw = await gameCommand(
-    cluster,
+    resolved,
     server,
     'GetAccountList',
     { user_email: owner },
@@ -178,24 +215,27 @@ function email(ctx: UserContext) {
   return ctx.user.email;
 }
 
-async function resolveCluster(clusterDomain?: string): Promise<GameClusterConfig> {
-  const trimmed = clusterDomain?.trim();
-  let cluster: GameClusterConfig | null;
+async function resolveCluster(
+  cluster?: GameClusterConfig | string,
+): Promise<GameClusterConfig> {
+  if (cluster && typeof cluster !== 'string') return cluster;
+  const trimmed = cluster?.trim();
+  let resolved: GameClusterConfig | null;
   try {
-    cluster = trimmed
+    resolved = trimmed
       ? await getGameClusterByDomain(trimmed)
       : await getDefaultGameCluster();
   } catch (error) {
     if (error instanceof ApiError && error.status < 500) throw error;
     throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务暂不可用。');
   }
-  if (!cluster) {
+  if (!resolved) {
     if (trimmed) {
       throw new ApiError(404, 'CLUSTER_NOT_FOUND', '集群配置不存在。');
     }
     throw new ApiError(503, 'GAME_UNAVAILABLE', '游戏账号服务未配置。');
   }
-  return cluster;
+  return resolved;
 }
 
 async function resolveDefaultServerEndpoint(
