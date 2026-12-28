@@ -371,6 +371,31 @@ func TestWSPlayerLoginAndCharacterList(t *testing.T) {
 		t.Fatalf("passwordless DeleteCharacterReply = %v, want result=1", delEvt)
 	}
 
+	// Create and delete a multi-byte UTF-8 character name (> 10 GBK bytes, <= 10 runes)
+	utf8Name := fmt.Sprintf("勇者★测%x", suffix[:2])
+	utf8CreatePayload, _ := json.Marshal(map[string]any{
+		"name":  utf8Name,
+		"class": 1,
+	})
+	if err := WSHandle.Handle(id, "CreateCharacter", utf8CreatePayload); err != nil {
+		t.Fatal(err)
+	}
+	utf8CreateEvt := waitWSEvent(t, conn.events, "CreateCharacterReply")
+	if utf8CreateEvt["out"].(map[string]any)["result"] != float64(1) {
+		t.Fatalf("utf8 CreateCharacterReply = %v, want result=1", utf8CreateEvt)
+	}
+	if utf8CreateEvt["out"].(map[string]any)["name"] != utf8Name {
+		t.Fatalf("utf8 CreateCharacterReply name = %v, want %q", utf8CreateEvt["out"].(map[string]any)["name"], utf8Name)
+	}
+	utf8DelPayload, _ := json.Marshal(map[string]any{"name": utf8Name})
+	if err := WSHandle.Handle(id, "DeleteCharacter", utf8DelPayload); err != nil {
+		t.Fatal(err)
+	}
+	utf8DelEvt := waitWSEvent(t, conn.events, "DeleteCharacterReply")
+	if utf8DelEvt["out"].(map[string]any)["result"] != float64(1) {
+		t.Fatalf("utf8 DeleteCharacterReply = %v, want result=1", utf8DelEvt)
+	}
+
 	// Logout back to server select from character select (ConnectStateLogged)
 	if err := WSHandle.Handle(id, "Logout", []byte(`{"flag":2}`)); err != nil {
 		t.Fatal(err)

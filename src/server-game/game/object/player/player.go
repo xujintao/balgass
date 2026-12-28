@@ -23,7 +23,6 @@ import (
 	"github.com/xujintao/balgass/src/server-game/game/object"
 	"github.com/xujintao/balgass/src/server-game/game/skill"
 	"github.com/xujintao/balgass/src/server-game/game/ticket"
-	"golang.org/x/text/encoding/simplifiedchinese"
 	"gorm.io/gorm"
 )
 
@@ -978,11 +977,8 @@ func isValidCharacterName(name string) bool {
 			return false
 		}
 	}
-	gbk, err := simplifiedchinese.GBK.NewEncoder().String(name)
-	if err != nil {
-		return false
-	}
-	return len(gbk) >= 1 && len(gbk) <= 10
+	n := utf8.RuneCountInString(name)
+	return n >= 1 && n <= 10
 }
 
 func (p *Player) CreateCharacter(msg *model.MsgCreateCharacter) {

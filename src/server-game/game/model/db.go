@@ -222,7 +222,7 @@ type Character struct {
 	ID                 int            `json:"id" gorm:"primarykey"`
 	AccountID          int            `json:"-" validate:"-" gorm:"not null"`
 	Position           int            `json:"position" validate:"-" gorm:"not null"`
-	Name               string         `json:"name" validate:"required,max=10,min=1,ascii" gorm:"unique"`
+	Name               string         `json:"name" validate:"required,min=1,max=10" gorm:"unique"`
 	Class              int            `json:"class"`
 	ChangeUp           int            `json:"change_up"`
 	MapNumber          int            `json:"map_number"`
