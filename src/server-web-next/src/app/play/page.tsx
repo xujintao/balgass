@@ -74,7 +74,6 @@ export default async function PlayPage({
   }
 
   const requestedCluster = firstParam(params.cluster)?.trim() || undefined;
-  const requestedAccountId = parseAccountId(firstParam(params.accountId));
   let resolvedCluster = requestedCluster;
   if (!resolvedCluster) {
     try {
@@ -105,12 +104,7 @@ export default async function PlayPage({
     );
   }
 
-  const selectedAccount =
-    requestedAccountId !== undefined
-      ? accounts.find((item) => item.id === requestedAccountId)
-      : accounts[0];
-
-  if (!selectedAccount) {
+  if (accounts.length === 0) {
     return (
       <div className={styles.unavailableWrap}>
         <section className={styles.unavailable}>
@@ -134,7 +128,6 @@ export default async function PlayPage({
     apiOrigin,
     cluster: resolvedCluster,
     locale,
-    accountSlot: selectedAccount.slot,
     hostOrigin: apiOrigin,
   });
 
@@ -158,8 +151,6 @@ export default async function PlayPage({
       title={t.playFrameTitle}
       gameOrigin={gameOrigin}
       cluster={resolvedCluster}
-      accountId={selectedAccount.id}
-      accountSlot={selectedAccount.slot}
       viewportClassName={styles.viewport}
       frameClassName={styles.frame}
     />
@@ -168,13 +159,6 @@ export default async function PlayPage({
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-function parseAccountId(raw: string | undefined): number | undefined {
-  const value = raw?.trim();
-  if (!value || !/^[1-9][0-9]*$/.test(value)) return undefined;
-  const num = Number(value);
-  return Number.isSafeInteger(num) && num > 0 ? num : undefined;
 }
 
 function parseAppOrigin(raw: string | undefined): string | undefined {

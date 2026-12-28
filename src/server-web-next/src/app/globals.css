@@ -584,10 +584,6 @@ button:disabled {
   color: var(--ink);
   letter-spacing: -0.01em;
 }
-.cluster-play-root {
-  position: relative;
-  flex: none;
-}
 .cluster-play-trigger {
   margin: 0;
   padding: 5px 14px;
@@ -595,127 +591,41 @@ button:disabled {
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
+  flex: none;
 }
-.cluster-account-popover {
+.cluster-play-disabled {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  cursor: not-allowed;
+}
+.cluster-play-tooltip {
   position: absolute;
   z-index: 20;
-  top: calc(100% + 8px);
   right: 0;
-  width: min(300px, calc(100vw - 48px));
-  padding: 12px;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: min(260px, calc(100vw - 48px));
+  padding: 6px 10px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-.cluster-account-popover-title {
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.cluster-account-popover-note {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.cluster-account-popover-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.cluster-account-popover-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7px 12px;
-  border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
-  background: var(--accent-soft);
+  background: var(--surface-2);
   color: var(--ink);
   font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.cluster-account-popover-link:hover {
-  background: var(--accent);
-  color: white;
-}
-.cluster-account-icons {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.cluster-account-icon-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  margin: 0;
-  padding: 8px 6px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-size: 11px;
   font-weight: 500;
-  text-decoration: none;
-  box-shadow: none;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+  line-height: 1.4;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
 }
-.cluster-account-icon-item:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--ink);
-  box-shadow: none;
-  transform: translateY(-1px);
-}
-.cluster-account-icon-add {
-  border-style: dashed;
-  color: var(--muted);
-}
-.cluster-account-icon-glyph {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--surface-2);
-  border: 1px solid var(--line-strong);
-  color: var(--accent);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1;
-}
-.cluster-account-icon-slot {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  display: grid;
-  place-items: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: white;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-}
-.cluster-account-icon-meta {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--muted);
-}
-.cluster-account-popover .error {
-  margin: 10px 0 0;
+.cluster-play-disabled:hover .cluster-play-tooltip,
+.cluster-play-disabled:focus-within .cluster-play-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 .cluster-empty-card {
   padding: 20px 24px;

@@ -1,10 +1,13 @@
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { ClusterPlayButton } from '@/components/cluster-play-button';
+import { listGameAccounts } from '@/lib/game-accounts';
 import { listClusterGameServers, type ClusterGameServers } from '@/lib/game-servers';
 import { getGameWebUrl } from '@/lib/game-web';
 import { siteDictionary, siteLocale } from '@/lib/i18n-server';
 import { itemDictionaries } from '@/lib/item-i18n';
+import { ACCESS_COOKIE, context } from '@/lib/session';
 
 export default async function Home() {
   await connection();
@@ -23,6 +26,43 @@ export default async function Home() {
     clusters = await listClusterGameServers();
   } catch (error) {
     console.error('Unable to load game clusters:', error);
+  }
+  const jar = await cookies();
+  let userCtx: Awaited<ReturnType<typeof context>> | null = null;
+  if (jar.has(ACCESS_COOKIE)) {
+    try {
+      userCtx = await context();
+    } catch {
+      userCtx = null;
+    }
+  }
+  const playDisabledReason = new Map<string, string | undefined>();
+  if (clusters) {
+    await Promise.all(
+      clusters.map(async ({ cluster, servers }) => {
+        if (!canPlay) {
+          playDisabledReason.set(cluster.domain, t.serverPlaySoon);
+          return;
+        }
+        if (!servers || servers.length === 0) {
+          playDisabledReason.set(cluster.domain, t.homeServersEmpty);
+          return;
+        }
+        if (!userCtx) {
+          playDisabledReason.set(cluster.domain, t.loginToPlay);
+          return;
+        }
+        try {
+          const accounts = await listGameAccounts(userCtx, cluster.domain);
+          if (accounts.length === 0) {
+            playDisabledReason.set(cluster.domain, t.noGameAccountsPlay);
+          }
+        } catch (error) {
+          console.error(`Unable to load game accounts for cluster ${cluster.domain}:`, error);
+          playDisabledReason.set(cluster.domain, t.errors.GAME_UNAVAILABLE);
+        }
+      }),
+    );
   }
   return (
     <div className="home">
@@ -48,7 +88,6 @@ export default async function Home() {
           <div className="cluster-grid">
             {clusters.map(({ cluster, servers }) => {
               const clusterName = cluster.name[locale];
-              const clusterPlayable = canPlay && (servers?.length ?? 0) > 0;
               return (
                 <article key={cluster.domain} className="cluster-card">
                   <div className="cluster-card-header">
@@ -56,7 +95,8 @@ export default async function Home() {
                     <ClusterPlayButton
                       clusterDomain={cluster.domain}
                       clusterName={clusterName}
-                      canPlay={clusterPlayable}
+                      playLabel={t.serverPlay}
+                      disabledReason={playDisabledReason.get(cluster.domain)}
                     />
                   </div>
                   {servers === null ? (

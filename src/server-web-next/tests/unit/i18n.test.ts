@@ -46,6 +46,8 @@ describe('site localization', () => {
       const dictionary = dictionaries[locale];
       expect(dictionary.gameAccounts).toBeTruthy();
       expect(dictionary.createGameAccount).toBeTruthy();
+      expect(dictionary.noGameAccountsPlay).toBeTruthy();
+      expect(dictionary.loginToPlay).toBeTruthy();
       expect(dictionary.gameCharacterLevel(10)).toContain('10');
       expect(errorMessage(dictionary, { code: 'GAME_UNAVAILABLE' })).toBe(dictionary.errors.GAME_UNAVAILABLE);
     }
