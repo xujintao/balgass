@@ -13,7 +13,6 @@ import './globals.css';
 
 export const viewport: Viewport = {
   themeColor: '#0e0b09',
-  viewportFit: 'cover',
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t.description,
     appleWebApp: {
       capable: true,
-      statusBarStyle: 'black-translucent',
+      statusBarStyle: 'black',
       title: 'r2f2',
     },
   };

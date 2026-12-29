@@ -29,7 +29,7 @@ const en = {
     ' icon and choose "Add to Home Screen".',
   ] as readonly [string, string],
   playIosFullscreenStepLaunch:
-    'Open the r2f2 icon from your Home Screen to play without the address bar (you will need to log in once).',
+    'Open the r2f2 icon from your Home Screen to play without the address bar.',
   playClose: 'Got it',
   adminUsers: 'Users',
   adminClusters: 'Clusters',
@@ -213,7 +213,7 @@ const zh: Dictionary = {
     '」图标，选择「添加到主屏幕」。',
   ],
   playIosFullscreenStepLaunch:
-    '从主屏幕打开 r2f2 图标即可无地址栏全屏游玩（首次需重新登录一次）。',
+    '从主屏幕打开 r2f2 图标即可无地址栏全屏游玩。',
   playClose: '知道了',
   adminUsers: '用户管理',
   adminClusters: '集群管理',
@@ -380,7 +380,7 @@ const es: Dictionary = {
     ' del navegador y elige "Añadir a la pantalla de inicio".',
   ],
   playIosFullscreenStepLaunch:
-    'Abre el icono de r2f2 desde la pantalla de inicio para jugar sin barra de direcciones (deberás iniciar sesión una vez).',
+    'Abre el icono de r2f2 desde la pantalla de inicio para jugar sin barra de direcciones.',
   playClose: 'Entendido',
   adminUsers: 'Usuarios',
   adminClusters: 'Clústeres',
