@@ -22,6 +22,15 @@ const en = {
   playUnavailable: 'The web client is not configured yet. Please check back later.',
   playBackHome: 'Back to home',
   playFrameTitle: 'Web game client',
+  playEnterFullscreen: 'Fullscreen',
+  playIosFullscreenTitle: 'Play fullscreen on iPhone',
+  playIosFullscreenStepShare: [
+    "Tap the browser's Share ",
+    ' icon and choose "Add to Home Screen".',
+  ] as readonly [string, string],
+  playIosFullscreenStepLaunch:
+    'Open the r2f2 icon from your Home Screen to play without the address bar (you will need to log in once).',
+  playClose: 'Got it',
   adminUsers: 'Users',
   adminClusters: 'Clusters',
   deploy: 'Deployment',
@@ -197,6 +206,15 @@ const zh: Dictionary = {
   playUnavailable: '网页版客户端暂未配置，请稍后再试。',
   playBackHome: '返回首页',
   playFrameTitle: '网页版游戏客户端',
+  playEnterFullscreen: '全屏',
+  playIosFullscreenTitle: '在 iPhone 上全屏游玩',
+  playIosFullscreenStepShare: [
+    '点击浏览器的「分享',
+    '」图标，选择「添加到主屏幕」。',
+  ],
+  playIosFullscreenStepLaunch:
+    '从主屏幕打开 r2f2 图标即可无地址栏全屏游玩（首次需重新登录一次）。',
+  playClose: '知道了',
   adminUsers: '用户管理',
   adminClusters: '集群管理',
   deploy: '部署图',
@@ -355,6 +373,15 @@ const es: Dictionary = {
   playUnavailable: 'El cliente web aún no está configurado. Inténtalo más tarde.',
   playBackHome: 'Volver al inicio',
   playFrameTitle: 'Cliente web del juego',
+  playEnterFullscreen: 'Pantalla completa',
+  playIosFullscreenTitle: 'Jugar en pantalla completa en iPhone',
+  playIosFullscreenStepShare: [
+    'Toca el icono Compartir ',
+    ' del navegador y elige "Añadir a la pantalla de inicio".',
+  ],
+  playIosFullscreenStepLaunch:
+    'Abre el icono de r2f2 desde la pantalla de inicio para jugar sin barra de direcciones (deberás iniciar sesión una vez).',
+  playClose: 'Entendido',
   adminUsers: 'Usuarios',
   adminClusters: 'Clústeres',
   deploy: 'Despliegue',

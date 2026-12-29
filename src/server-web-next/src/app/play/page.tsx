@@ -151,8 +151,6 @@ export default async function PlayPage({
       title={t.playFrameTitle}
       gameOrigin={gameOrigin}
       cluster={resolvedCluster}
-      viewportClassName={styles.viewport}
-      frameClassName={styles.frame}
     />
   );
 }

@@ -1,4 +1,8 @@
+'use client';
+
 import Link from 'next/link';
+import { useSyncExternalStore } from 'react';
+import { isStandaloneDisplayMode } from '@/lib/game-web';
 
 export function ClusterPlayButton({
   clusterDomain,
@@ -11,6 +15,12 @@ export function ClusterPlayButton({
   playLabel: string;
   disabledReason?: string;
 }) {
+  const standalone = useSyncExternalStore(
+    subscribeStandalone,
+    isStandaloneDisplayMode,
+    getServerStandalone,
+  );
+
   if (disabledReason) {
     const tooltipId = `cluster-play-tip-${clusterDomain.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     return (
@@ -36,11 +46,26 @@ export function ClusterPlayButton({
     <Link
       className="button-link cluster-play-trigger"
       href={`/play?${playQuery.toString()}`}
-      target="_blank"
-      rel="noopener noreferrer"
+      target={standalone ? undefined : '_blank'}
+      rel={standalone ? undefined : 'noopener noreferrer'}
       aria-label={`${playLabel} ${clusterName}`}
     >
       {playLabel}
     </Link>
   );
+}
+
+function getServerStandalone(): boolean {
+  return false;
+}
+
+function subscribeStandalone(onStoreChange: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
+  }
+  const media = window.matchMedia('(display-mode: standalone)');
+  media.addEventListener?.('change', onStoreChange);
+  return () => {
+    media.removeEventListener?.('change', onStoreChange);
+  };
 }

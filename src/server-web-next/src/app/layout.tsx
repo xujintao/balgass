@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AccountNav } from '@/components/account-nav';
@@ -10,11 +10,22 @@ import { SiteChrome } from '@/components/site-chrome';
 import { siteDictionary, siteLocale } from '@/lib/i18n-server';
 import { itemDictionaries } from '@/lib/item-i18n';
 import './globals.css';
+
+export const viewport: Viewport = {
+  themeColor: '#0e0b09',
+  viewportFit: 'cover',
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   const t = await siteDictionary();
   return {
     title: { default: 'r2f2', template: '%s · r2f2' },
     description: t.description,
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'black-translucent',
+      title: 'r2f2',
+    },
   };
 }
 export default async function RootLayout({

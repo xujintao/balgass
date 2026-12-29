@@ -48,6 +48,12 @@ describe('site localization', () => {
       expect(dictionary.createGameAccount).toBeTruthy();
       expect(dictionary.noGameAccountsPlay).toBeTruthy();
       expect(dictionary.loginToPlay).toBeTruthy();
+      expect(dictionary.playEnterFullscreen).toBeTruthy();
+      expect(dictionary.playIosFullscreenTitle).toBeTruthy();
+      expect(dictionary.playIosFullscreenStepShare[0]).toBeTruthy();
+      expect(dictionary.playIosFullscreenStepShare[1]).toBeTruthy();
+      expect(dictionary.playIosFullscreenStepLaunch).toBeTruthy();
+      expect(dictionary.playClose).toBeTruthy();
       expect(dictionary.gameCharacterLevel(10)).toContain('10');
       expect(errorMessage(dictionary, { code: 'GAME_UNAVAILABLE' })).toBe(dictionary.errors.GAME_UNAVAILABLE);
     }

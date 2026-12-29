@@ -63,3 +63,33 @@ export function buildGamePlayUrl(
   }
   return target.toString();
 }
+
+export type PlayCornerAction = 'fullscreen' | 'ios-pwa-guide' | 'hidden';
+
+export interface PlayCornerEnvironment {
+  fullscreenEnabled: boolean;
+  standalone: boolean;
+  userAgent: string;
+}
+
+export function detectPlayCornerAction(
+  env: PlayCornerEnvironment,
+): PlayCornerAction {
+  if (env.fullscreenEnabled) {
+    return 'fullscreen';
+  }
+  if (!env.standalone && /iPhone|iPod/i.test(env.userAgent)) {
+    return 'ios-pwa-guide';
+  }
+  return 'hidden';
+}
+
+export function isStandaloneDisplayMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  const mediaStandalone =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  const iosStandalone =
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return mediaStandalone || iosStandalone;
+}

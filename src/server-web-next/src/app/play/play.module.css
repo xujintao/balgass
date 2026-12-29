@@ -15,6 +15,110 @@
   background: #0b0a0e;
 }
 
+.cornerAction {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: var(--radius-sm);
+  background: rgb(18 14 12 / 78%);
+  color: var(--ink);
+  text-decoration: none;
+  opacity: 0.85;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+  cursor: pointer;
+  transition:
+    opacity 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.12s ease;
+}
+
+.cornerAction:hover,
+.cornerAction:focus-visible {
+  opacity: 1;
+  background: rgb(28 21 17 / 94%);
+  border-color: var(--accent);
+  color: white;
+  box-shadow:
+    0 4px 16px rgb(243 85 1 / 28%),
+    0 2px 10px rgb(0 0 0 / 50%);
+}
+
+.cornerAction:active {
+  transform: scale(0.94);
+}
+
+@media (display-mode: fullscreen) {
+  .cornerAction {
+    display: none;
+  }
+}
+
+.guideBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(11 10 14 / 72%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.guideDialog {
+  width: min(360px, 100%);
+  padding: 22px 20px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.guideDialog h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.guideSteps {
+  margin: 0 0 18px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.guideSteps li + li {
+  margin-top: 8px;
+}
+
+.guideInlineIcon {
+  display: inline-block;
+  vertical-align: -2px;
+  margin: 0 2px;
+  color: var(--ink);
+}
+
+.guideClose {
+  width: 100%;
+  margin: 0;
+  padding: 10px 16px;
+}
+
 .unavailableWrap {
   min-height: 100dvh;
   display: flex;

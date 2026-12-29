@@ -1,10 +1,16 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import styles from '@/app/play/play.module.css';
+import type { GameAccount, GameLoginTicket } from '@/lib/game-accounts';
+import {
+  detectPlayCornerAction,
+  isStandaloneDisplayMode,
+  type PlayCornerAction,
+} from '@/lib/game-web';
+import { errorMessage } from '@/lib/i18n';
 import { api, ClientError } from './client-api';
 import { useDictionary } from './locale-provider';
-import { errorMessage } from '@/lib/i18n';
-import type { GameAccount, GameLoginTicket } from '@/lib/game-accounts';
 
 type HostRequestMessage = AccountsRequestMessage | TicketRequestMessage;
 
@@ -22,23 +28,36 @@ interface TicketRequestMessage {
   accountId: number;
 }
 
+interface FullscreenDocument extends Document {
+  webkitFullscreenEnabled?: boolean;
+  webkitFullscreenElement?: Element | null;
+}
+
+interface FullscreenElement extends HTMLElement {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+}
+
 export function PlayHost({
   src,
   title,
   gameOrigin,
   cluster,
-  viewportClassName,
-  frameClassName,
 }: {
   src: string;
   title: string;
   gameOrigin: string;
   cluster?: string;
-  viewportClassName: string;
-  frameClassName: string;
 }) {
   const t = useDictionary();
+  const viewportRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const cornerAction = useSyncExternalStore(
+    subscribePlayCorner,
+    getPlayCornerSnapshot,
+    getServerCornerSnapshot,
+  );
+  const showGuide = guideOpen && cornerAction === 'ios-pwa-guide';
 
   useEffect(() => {
     window.addEventListener('message', handleMessage);
@@ -150,16 +169,182 @@ export function PlayHost({
     }
   }, [cluster, gameOrigin, t]);
 
+  useEffect(() => {
+    if (!showGuide) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setGuideOpen(false);
+        iframeRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showGuide]);
+
+  function handleEnterFullscreen() {
+    const viewport = viewportRef.current as FullscreenElement | null;
+    if (!viewport) return;
+    const request = viewport.requestFullscreen
+      ? viewport.requestFullscreen()
+      : viewport.webkitRequestFullscreen?.();
+    void Promise.resolve(request)
+      .then(() => {
+        iframeRef.current?.focus();
+      })
+      .catch(() => {});
+  }
+
+  function handleCloseGuide() {
+    setGuideOpen(false);
+    iframeRef.current?.focus();
+  }
+
   return (
-    <div className={viewportClassName}>
+    <div ref={viewportRef} className={styles.viewport}>
       <iframe
         ref={iframeRef}
-        className={frameClassName}
+        className={styles.frame}
         src={src}
         title={title}
         allow="fullscreen; autoplay; gamepad"
         referrerPolicy="strict-origin-when-cross-origin"
       />
+      {cornerAction === 'fullscreen' ? (
+        <button
+          type="button"
+          className={styles.cornerAction}
+          onClick={handleEnterFullscreen}
+          aria-label={t.playEnterFullscreen}
+          title={t.playEnterFullscreen}
+        >
+          <FullscreenIcon />
+        </button>
+      ) : cornerAction === 'ios-pwa-guide' ? (
+        <button
+          type="button"
+          className={styles.cornerAction}
+          onClick={() => setGuideOpen(true)}
+          aria-label={t.playEnterFullscreen}
+          title={t.playEnterFullscreen}
+          aria-haspopup="dialog"
+          aria-expanded={showGuide}
+        >
+          <FullscreenIcon />
+        </button>
+      ) : null}
+      {showGuide ? (
+        <div
+          className={styles.guideBackdrop}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) handleCloseGuide();
+          }}
+        >
+          <div
+            className={styles.guideDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="play-ios-guide-title"
+          >
+            <h2 id="play-ios-guide-title">{t.playIosFullscreenTitle}</h2>
+            <ol className={styles.guideSteps}>
+              <li>
+                {t.playIosFullscreenStepShare[0]}
+                <ShareIcon className={styles.guideInlineIcon} />
+                {t.playIosFullscreenStepShare[1]}
+              </li>
+              <li>{t.playIosFullscreenStepLaunch}</li>
+            </ol>
+            <button
+              type="button"
+              className={styles.guideClose}
+              onClick={handleCloseGuide}
+            >
+              {t.playClose}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function getServerCornerSnapshot(): PlayCornerAction {
+  return 'hidden';
+}
+
+function getPlayCornerSnapshot(): PlayCornerAction {
+  if (typeof document === 'undefined') return 'hidden';
+  const doc = document as FullscreenDocument;
+  if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+    return 'hidden';
+  }
+  const root = document.documentElement as FullscreenElement;
+  const fullscreenEnabled =
+    Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled) &&
+    (typeof root.requestFullscreen === 'function' ||
+      typeof root.webkitRequestFullscreen === 'function');
+  return detectPlayCornerAction({
+    fullscreenEnabled,
+    standalone: isStandaloneDisplayMode(),
+    userAgent: typeof navigator === 'undefined' ? '' : navigator.userAgent,
+  });
+}
+
+function subscribePlayCorner(onStoreChange: () => void): () => void {
+  document.addEventListener('fullscreenchange', onStoreChange);
+  document.addEventListener('webkitfullscreenchange', onStoreChange);
+  const media =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(display-mode: standalone)')
+      : null;
+  media?.addEventListener?.('change', onStoreChange);
+  return () => {
+    document.removeEventListener('fullscreenchange', onStoreChange);
+    document.removeEventListener('webkitfullscreenchange', onStoreChange);
+    media?.removeEventListener?.('change', onStoreChange);
+  };
+}
+
+function FullscreenIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+      <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+    </svg>
+  );
+}
+
+function ShareIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="4 1 16 22"
+      width="11"
+      height="15"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3v12" />
+      <path d="m8 7 4-4 4 4" />
+      <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+    </svg>
   );
 }
