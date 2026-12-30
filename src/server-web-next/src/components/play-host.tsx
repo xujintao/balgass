@@ -12,7 +12,11 @@ import { errorMessage } from '@/lib/i18n';
 import { api, ClientError } from './client-api';
 import { useDictionary } from './locale-provider';
 
-type HostRequestMessage = AccountsRequestMessage | TicketRequestMessage;
+type HostRequestMessage =
+  | AccountsRequestMessage
+  | TicketRequestMessage
+  | ExitRequestMessage
+  | HomeRequestMessage;
 
 interface AccountsRequestMessage {
   type: 'request_game_accounts';
@@ -28,9 +32,18 @@ interface TicketRequestMessage {
   accountId: number;
 }
 
+interface ExitRequestMessage {
+  type: 'request_exit';
+}
+
+interface HomeRequestMessage {
+  type: 'request_home';
+}
+
 interface FullscreenDocument extends Document {
   webkitFullscreenEnabled?: boolean;
   webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
 }
 
 interface FullscreenElement extends HTMLElement {
@@ -56,12 +69,13 @@ export function PlayHost({
   const viewportRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [exited, setExited] = useState(false);
   const cornerAction = useSyncExternalStore(
     subscribePlayCorner,
     getPlayCornerSnapshot,
     getServerCornerSnapshot,
   );
-  const showGuide = guideOpen && cornerAction === 'ios-pwa-guide';
+  const showGuide = !exited && guideOpen && cornerAction === 'ios-pwa-guide';
 
   useEffect(() => {
     const session = (navigator as AudioSessionNavigator).audioSession;
@@ -82,14 +96,38 @@ export function PlayHost({
     async function handleMessage(event: MessageEvent) {
       if (event.origin !== gameOrigin) return;
       if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as Partial<HostRequestMessage> | null;
+      const data = event.data as HostRequestMessage | null;
       if (!data || typeof data.type !== 'string') return;
-      if (typeof data.requestId !== 'string' || !data.requestId) return;
+      if (data.type === 'request_exit') {
+        handleExitRequest();
+        return;
+      }
+      if (data.type === 'request_home') {
+        window.location.replace('/');
+        return;
+      }
       if (data.type === 'request_game_accounts') {
+        if (typeof data.requestId !== 'string' || !data.requestId) return;
         await handleAccountsRequest(data.requestId, data.cluster);
       } else if (data.type === 'request_login_ticket') {
+        if (typeof data.requestId !== 'string' || !data.requestId) return;
         await handleTicketRequest(data.requestId, data);
       }
+    }
+
+    function handleExitRequest() {
+      setExited(true);
+      setGuideOpen(false);
+      const doc = document as FullscreenDocument;
+      if (doc.fullscreenElement && typeof doc.exitFullscreen === 'function') {
+        void doc.exitFullscreen().catch(() => {});
+      } else if (
+        doc.webkitFullscreenElement &&
+        typeof doc.webkitExitFullscreen === 'function'
+      ) {
+        void Promise.resolve(doc.webkitExitFullscreen()).catch(() => {});
+      }
+      window.close();
     }
 
     async function handleAccountsRequest(
@@ -225,7 +263,7 @@ export function PlayHost({
         allow="fullscreen; autoplay; gamepad"
         referrerPolicy="strict-origin-when-cross-origin"
       />
-      {cornerAction === 'fullscreen' ? (
+      {!exited && cornerAction === 'fullscreen' ? (
         <button
           type="button"
           className={styles.cornerAction}
@@ -235,7 +273,7 @@ export function PlayHost({
         >
           <FullscreenIcon />
         </button>
-      ) : cornerAction === 'ios-pwa-guide' ? (
+      ) : !exited && cornerAction === 'ios-pwa-guide' ? (
         <button
           type="button"
           className={styles.cornerAction}
