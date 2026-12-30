@@ -37,6 +37,10 @@ interface FullscreenElement extends HTMLElement {
   webkitRequestFullscreen?: () => Promise<void> | void;
 }
 
+interface AudioSessionNavigator extends Navigator {
+  audioSession?: { type: string };
+}
+
 export function PlayHost({
   src,
   title,
@@ -58,6 +62,16 @@ export function PlayHost({
     getServerCornerSnapshot,
   );
   const showGuide = guideOpen && cornerAction === 'ios-pwa-guide';
+
+  useEffect(() => {
+    const session = (navigator as AudioSessionNavigator).audioSession;
+    if (!session) return;
+    const prev = session.type;
+    session.type = 'playback';
+    return () => {
+      if (session.type === 'playback') session.type = prev;
+    };
+  }, []);
 
   useEffect(() => {
     window.addEventListener('message', handleMessage);
