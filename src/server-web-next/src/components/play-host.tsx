@@ -87,6 +87,15 @@ export function PlayHost({
     };
   }, []);
 
+  // Keep WebKit touch routing active for the cross-origin iframe in iOS standalone PWA landscape.
+  useEffect(() => {
+    const noop = () => {};
+    window.addEventListener('touchstart', noop, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', noop);
+    };
+  }, []);
+
   useEffect(() => {
     window.addEventListener('message', handleMessage);
     return () => {
