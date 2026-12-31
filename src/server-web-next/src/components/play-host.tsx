@@ -87,12 +87,39 @@ export function PlayHost({
     };
   }, []);
 
-  // Keep WebKit touch routing active for the cross-origin iframe in iOS standalone PWA landscape.
+  // Force WebKit in iOS standalone PWA to rebuild cross-origin iframe hit-testing after rotation.
   useEffect(() => {
-    const noop = () => {};
-    window.addEventListener('touchstart', noop, { passive: true });
+    if (!isStandaloneDisplayMode()) return;
+    let timer = 0;
+    let raf = 0;
+    const media =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(orientation: portrait)')
+        : null;
+    const scheduleReflow = () => {
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(raf);
+      timer = window.setTimeout(() => {
+        window.scrollTo(0, 0);
+        const frame = iframeRef.current;
+        if (!frame) return;
+        frame.style.height = 'calc(100% - 1px)';
+        void frame.offsetHeight;
+        raf = window.requestAnimationFrame(() => {
+          if (iframeRef.current === frame) {
+            frame.style.height = '';
+          }
+          frame.focus({ preventScroll: true });
+        });
+      }, 250);
+    };
+    window.addEventListener('orientationchange', scheduleReflow);
+    media?.addEventListener?.('change', scheduleReflow);
     return () => {
-      window.removeEventListener('touchstart', noop);
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('orientationchange', scheduleReflow);
+      media?.removeEventListener?.('change', scheduleReflow);
     };
   }, []);
 
