@@ -12,6 +12,9 @@ RULES=(
     # pgadmin
     "-s 172.17.0.0/16 -p tcp --dport 8084 -j ACCEPT"
     "-p tcp --dport 8084 -j DROP"
+    # redis
+    "-s 172.17.0.0/16 -p tcp --dport 6379 -j ACCEPT"
+    "-p tcp --dport 6379 -j DROP"
     # server-game
     "-s 172.17.0.0/16 -p tcp --dport 8080 -j ACCEPT"
     "-p tcp --dport 8080 -j DROP"
